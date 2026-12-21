@@ -61,8 +61,8 @@ export function commitRhythm(dates, now = new Date(), tz = TZ, hourDates = dates
   let d = days.has(today) ? today : days.has(today - 1) ? today - 1 : null;
   while (d !== null && days.has(d)) { current++; currentStart = d; d--; }
 
-  // The last 14 days, oldest first, ending today: was there a commit?
-  const recent = Array.from({ length: 14 }, (_, i) => days.has(today - 13 + i));
+  // The last 14 days, oldest first, ending today: commits each day.
+  const recent = Array.from({ length: 14 }, (_, i) => perDay.get(today - 13 + i) || 0);
 
   const key = (n) => (n === null ? null : toKey(n));
   return {

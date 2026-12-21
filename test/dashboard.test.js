@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 
 import dashboard from "../api/dashboard.js";
 import { commitRhythm } from "../api/_lib/rhythm.js";
-import { dashboardSvg, dashboardErrorSvg, W, H, textWidth } from "../api/_lib/dashboard.js";
+import { dashboardSvg, dashboardErrorSvg, W, H, textWidth, cellLevel } from "../api/_lib/dashboard.js";
 import { statsSvg } from "../api/_lib/svg.js";
 import { assertWellFormedSvg } from "./wellformed.js";
 
@@ -211,20 +211,47 @@ test("dashboard: shadows only on the shell and the cards, which share its colour
   for (const [rect] of shadowed) assert.match(rect, /fill="#3a3f53"/);
 });
 
-test("dashboard: streak day cells carry the accent gradient; no longest-streak box", () => {
+test("dashboard: streak day cells are flat accent fills; no gradient, no longest-streak box", () => {
   const now = new Date("2026-12-21T18:00:00Z");
   const dates = ["2026-12-19T18:00:00Z", "2026-12-20T18:00:00Z", "2026-12-21T17:00:00Z", "2026-12-10T18:00:00Z"];
   const svg = dashboardSvg({ stats: {}, langs: {}, rhythm: commitRhythm(dates, now) });
-  assert.match(svg, /<linearGradient id="cell" x1="0" y1="0" x2="0" y2="1">/);
+  assert.doesNotMatch(svg, /id="cell"/);
   const cells = [...svg.matchAll(/<rect [^>]*width="16" height="16" rx="4" [^>]*\/>/g)].map((m) => m[0]);
   assert.equal(cells.length, 14);
-  const on = cells.filter((c) => c.includes('fill="url(#cell)"'));
+  const on = cells.filter((c) => c.includes('fill="#ca5074"'));
   assert.equal(on.length, 4); // Dec 10, 19, 20, 21
-  for (const c of on) assert.doesNotMatch(c, /fill-opacity/);
-  assert.ok(cells.every((c) => /fill="(url\(#cell\)|#ffffff)"/.test(c)), "no flat accent cell");
+  assert.ok(cells.every((c) => !c.includes("url(")), "no gradient in a cell");
+  assert.ok(cells.every((c) => /fill="(#ca5074|#ffffff)" fill-opacity="[\d.]+"/.test(c)));
   const t = textOf(svg);
   assert.ok(!/longest/.test(t), t);
   assert.ok(t.includes("1 commit|busiest day|Dec 21, 2026|4 days|days with commits|since 2026"), t);
+});
+
+test("dashboard: day cells shade by commits relative to the window's busiest day", () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 8].map((c) => cellLevel(c, 8)), [0, 1, 1, 2, 2, 3, 4]);
+  assert.equal(cellLevel(1, 1), 4); // a lone commit day is the busiest
+  assert.equal(cellLevel(0, 0), 0);
+  const now = new Date("2026-12-21T18:00:00Z");
+  // Dec 21: 8 commits, Dec 20: 4, Dec 19: 1, Dec 18: none
+  const dates = [
+    ...Array(8).fill("2026-12-21T17:00:00Z"),
+    ...Array(4).fill("2026-12-20T18:00:00Z"),
+    "2026-12-19T18:00:00Z",
+  ];
+  const r = commitRhythm(dates, now);
+  assert.deepEqual(r.streak.recent.slice(-4), [0, 1, 4, 8]);
+  const svg = dashboardSvg({ stats: {}, langs: {}, rhythm: r });
+  const cells = [...svg.matchAll(/<rect [^>]*width="16" height="16" rx="4" [^>]*\/>/g)].map((m) => m[0]);
+  const op = (c) => Number(/fill-opacity="([\d.]+)"/.exec(c)[1]);
+  const [d18, d19, d20, d21] = cells.slice(-4);
+  assert.ok(d18.includes('fill="#ffffff"') && op(d18) === 0.05, d18);
+  assert.equal(op(d21), 1); // busiest day is strongest
+  assert.ok(op(d19) < op(d20) && op(d20) < op(d21), [d19, d20, d21].join("\n"));
+  // Same counts doubled read the same: levels are relative, not absolute
+  const r2 = commitRhythm([...dates, ...dates], now);
+  const svg2 = dashboardSvg({ stats: {}, langs: {}, rhythm: r2 });
+  const cells2 = [...svg2.matchAll(/<rect [^>]*width="16" height="16" rx="4" [^>]*\/>/g)].map((m) => m[0]);
+  assert.deepEqual(cells2.slice(-4).map(op), [d18, d19, d20, d21].map(op));
 });
 
 test("dashboard: the PR section carries the stats card's rounded stacked bar", () => {
@@ -395,7 +422,7 @@ test("rhythm: a streak ending yesterday is still current; a gap ends it", () => 
   let r = commitRhythm([day(18), day(19), day(19), day(20)], NOW);
   assert.equal(r.streak.current, 3);
   assert.equal(r.streak.currentStart, "2026-12-18");
-  assert.deepEqual(r.streak.recent.slice(-4), [true, true, true, false]);
+  assert.deepEqual(r.streak.recent.slice(-4).map(Boolean), [true, true, true, false]);
   assert.equal(r.streak.recent.length, 14);
 
   r = commitRhythm([day(10), day(11), day(12), day(13), day(19)], NOW);

@@ -105,11 +105,6 @@ const DEFS =
   `<stop offset="0" stop-color="${ACCENT}" stop-opacity=".35"/>` +
   `<stop offset="1" stop-color="${ACCENT}" stop-opacity="0"/>` +
   "</linearGradient>" +
-  // The curve's top-down accent ramp at full strength, per streak day cell
-  `<linearGradient id="cell" x1="0" y1="0" x2="0" y2="1">` +
-  `<stop offset="0" stop-color="${ACCENT}" stop-opacity="1"/>` +
-  `<stop offset="1" stop-color="${ACCENT}" stop-opacity=".45"/>` +
-  "</linearGradient>" +
   "</defs>";
 
 const n = (x) => Number(x) || 0;
@@ -213,6 +208,10 @@ function day(key, withYear) {
 }
 const days = (k) => `${k} ${k === 1 ? "day" : "days"}`;
 
+// Day-cell intensity: level 1-4 of the busiest day's count (0 = no commits).
+const LEVELS = [0.3, 0.55, 0.8, 1];
+export const cellLevel = (c, top) => (c > 0 && top > 0 ? Math.min(4, Math.ceil((4 * c) / top)) : 0);
+
 function streakBody(s) {
   return (x, y, w, h) => {
     const cur = n(s.current);
@@ -238,10 +237,15 @@ function streakBody(s) {
     // Last 14 days as two weeks of squares, right-aligned, today last
     const sq = 16, sg = 6, gw = 7 * sq + 6 * sg, gx = x + w - gw;
     const recent = Array.isArray(s.recent) ? s.recent.slice(-14) : [];
-    const cells = recent.map((on, i) =>
+    // Calendar-style: each day's strength is its commit count against the
+    // busiest day in the window, in four flat steps; no commits, the track.
+    const counts = recent.map((v) => Math.max(0, Number(v) || 0));
+    const top = Math.max(0, ...counts);
+    const cells = counts.map((c, i) =>
       `<rect x="${f1(gx + (i % 7) * (sq + sg))}" y="${f1(y + 8 + Math.floor(i / 7) * (sq + sg))}" ` +
       `width="${sq}" height="${sq}" rx="4" ` +
-      (on ? 'fill="url(#cell)"/>' : 'fill="#ffffff" fill-opacity="0.05"/>')).join("");
+      (c ? `fill="${ACCENT}" fill-opacity="${LEVELS[cellLevel(c, top) - 1]}"/>`
+        : 'fill="#ffffff" fill-opacity="0.05"/>')).join("");
     // The big number keeps clear of the squares, the line under it clear of
     // "last 14 days".
     const last = "last 14 days", lastW = recent.length ? textWidth(last, "cap") + 12 : 0;
