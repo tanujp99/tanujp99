@@ -322,10 +322,13 @@ test("dashboard: nothing in the streak card crosses its tile, at the longest val
     assertWellFormedSvg(svg);
     const { left, right, body, out } = streakTexts(svg);
     assert.ok(out.length >= 8, `${out.length} texts`);
-    // The two small boxes: every line inside the box, inside its padding
-    const boxes = [...body.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="78" rx="12" fill/g)]
+    // The streak box (tint + accent gradient) and the two small boxes: every
+    // line inside its box, inside its padding
+    const boxes = [...body.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="(?:84|78)" rx="12" fill/g)]
       .map((m) => [Number(m[1]), Number(m[1]) + Number(m[2]), m.index]);
-    assert.equal(boxes.length, 2);
+    assert.equal(boxes.length, 4);
+    assert.equal((body.match(/height="84" rx="12" fill="url\(#curve\)"/g) || []).length, 1);
+    assert.ok(boxes[0][2] < out[0].at, "the streak box sits under every text");
     for (const t of out) {
       const ctx = `${t.cls} "${t.s}" ${t.x0.toFixed(1)}..${t.x1.toFixed(1)} (${JSON.stringify(streak)})`;
       assert.ok(t.x0 >= left - 0.05 && t.x1 <= right + 0.05, `outside the card: ${ctx}`);
@@ -340,8 +343,8 @@ test("dashboard: nothing in the streak card crosses its tile, at the longest val
     const sq = [...body.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="16"/g)].map((m) => Number(m[1]));
     const big = out.find((t) => t.cls === "huge");
     if (sq.length) assert.ok(big.x1 + 8 <= Math.min(...sq), `big number into the squares: ${big.x1}`);
-    // Small boxes clip as a backstop
-    assert.equal((body.match(/<g clip-path="url\(#sk[12]\)">/g) || []).length, 2);
+    // Every box clips as a backstop
+    assert.equal((body.match(/<g clip-path="url\(#sk[012]\)">/g) || []).length, 3);
   }
   // Ordinary values keep the design's sizes
   assert.ok(!/font-size:/.test(streakTexts(dashboardSvg({ rhythm: { streak: {

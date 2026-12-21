@@ -228,11 +228,15 @@ function streakBody(s) {
         line(28, "plain", value) + line(48, "cap", what) + line(64, "cap", when) + "</g>"
       );
     };
+    // The current streak sits on the hour curve's treatment: a flat box with
+    // the accent fading down it (#curve), solid accent marks on top. Its
+    // texts are fitted to the box's padding; the box clips as a backstop.
+    const hb = h - bh - g, hl = x + ip, hr = x + w - ip;
     // Last 14 days as two weeks of squares, right-aligned, today last
-    const sq = 16, sg = 6, gw = 7 * sq + 6 * sg, gx = x + w - gw;
+    const sq = 16, sg = 6, gw = 7 * sq + 6 * sg, gx = hr - gw;
     const recent = Array.isArray(s.recent) ? s.recent.slice(-14) : [];
     const cells = recent.map((on, i) =>
-      `<rect x="${f1(gx + (i % 7) * (sq + sg))}" y="${f1(y + 8 + Math.floor(i / 7) * (sq + sg))}" ` +
+      `<rect x="${f1(gx + (i % 7) * (sq + sg))}" y="${f1(y + 10 + Math.floor(i / 7) * (sq + sg))}" ` +
       `width="${sq}" height="${sq}" rx="4" fill="${on ? ACCENT : "#ffffff"}" ` +
       `fill-opacity="${on ? 1 : 0.05}"/>`).join("");
     // The big number keeps clear of the squares, the line under it clear of
@@ -240,10 +244,15 @@ function streakBody(s) {
     const last = "last 14 days", lastW = recent.length ? textWidth(last, "cap") + 12 : 0;
     const big = String(cur), under = `${cur === 1 ? "day" : "days"} in a row · ${note}`;
     return (
+      box(x, y, w, hb) +
+      `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(hb)}" rx="${R_BOX}" fill="url(#curve)"/>` +
+      `<clipPath id="sk0"><rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" ` +
+      `height="${f1(hb)}" rx="${R_BOX}"/></clipPath><g clip-path="url(#sk0)">` +
       cells +
-      (recent.length ? text(x + w, y + 74, "cap", last, "end") : "") +
-      text(x, y + 50, "huge", big, null, fit(big, "huge", recent.length ? gx - 12 - x : w)) +
-      text(x + 4, y + 74, "lbl", escape(under), null, fit(under, "lbl", w - 4 - lastW)) +
+      (recent.length ? text(hr, y + 72, "cap", last, "end") : "") +
+      text(hl, y + 54, "huge", big, null, fit(big, "huge", recent.length ? gx - 12 - hl : hr - hl)) +
+      text(hl + 4, y + 72, "lbl", escape(under), null, fit(under, "lbl", hr - hl - 4 - lastW)) +
+      "</g>" +
       small(x, "sk1", days(n(s.longest)), "longest streak", longestRange(s)) +
       small(x + bw + g, "sk2", days(n(s.days)), "days with commits", since)
     );
