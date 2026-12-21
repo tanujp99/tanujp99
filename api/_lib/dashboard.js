@@ -110,9 +110,41 @@ const DEFS =
 const n = (x) => Number(x) || 0;
 const f1 = (x) => (Math.round(x * 10) / 10).toString();
 
-const text = (x, y, cls, s, anchor) =>
+// size: optional px override of the class's font-size (from fit()).
+const text = (x, y, cls, s, anchor, size) =>
   `<text x="${f1(x)}" y="${f1(y)}" class="${cls}"` +
-  (anchor ? ` text-anchor="${anchor}"` : "") + `>${s}</text>`;
+  (anchor ? ` text-anchor="${anchor}"` : "") +
+  (size ? ` style="font-size:${size}px"` : "") + `>${s}</text>`;
+
+// Text width, estimated on the widest fallback we can land on (Arial/
+// Helvetica advance widths, in em), rounded up: GitHub's image proxy never
+// loads Bricolage, and stretch is counted though the fallbacks ignore it.
+// [px, bold, stretched] per class.
+export const CLASSES = {
+  name: [20, 1, 1], tag: [12, 0, 0], h: [15, 1, 1], sub: [11, 0, 0], num: [24, 1, 1],
+  plain: [20, 1, 0], huge: [60, 1, 1], lbl: [12, 0, 0], cap: [11, 0, 0], pct: [12, 1, 0],
+  axis: [10, 0, 0],
+};
+function em(ch) {
+  if (/[0-9]/.test(ch)) return 0.556;
+  if (/[ .,:;'!|·ijlft]/.test(ch)) return 0.333;
+  if (/[mw%MW—@]/.test(ch)) return 0.944;
+  if (/[A-Z]/.test(ch)) return 0.722;
+  return 0.611; // other lowercase, dashes, symbols
+}
+const unescape = (s) => String(s).replace(/&(lt|gt|amp|quot|#39);/g, "x");
+export function textWidth(s, cls, size) {
+  const [px, bold, stretch] = CLASSES[cls];
+  let w = 0;
+  for (const ch of unescape(s)) w += em(ch);
+  return w * (size || px) * (bold ? 1.1 : 1) * (stretch ? 1.25 : 1);
+}
+// null if s fits maxW at the class size, else the largest whole px that does.
+function fit(s, cls, maxW) {
+  const px = CLASSES[cls][0];
+  if (textWidth(s, cls) <= maxW) return null;
+  return Math.max(6, Math.floor((px * maxW) / textWidth(s, cls)));
+}
 
 // Flat box: the portfolio's tinted inner box (white/5 or accent/5).
 const box = (x, y, w, h, tint = "#ffffff") =>
@@ -176,13 +208,20 @@ function streakBody(s) {
     const note = cur
       ? `since ${day(s.currentStart, true)}`
       : s.lastDay ? `last commit ${day(s.lastDay, true)}` : "no commits yet";
-    const g = 10, bh = 62, bw = (w - g) / 2, by = y + h - bh;
-    const range = s.longestStart
-      ? s.longestStart === s.longestEnd
-        ? day(s.longestStart, true)
-        : `${day(s.longestStart)} – ${day(s.longestEnd, true)}`
-      : "—";
+    // Two boxes, three lines each (value / what / when). Every line is
+    // shrunk to the box's inner width; the box clips as a backstop.
+    const g = 10, bh = 78, bw = (w - g) / 2, by = y + h - bh, ip = 14;
     const since = s.firstDay ? `since ${s.firstDay.slice(0, 4)}` : "—";
+    const small = (bx, id, value, what, when) => {
+      const iw = bw - 2 * ip;
+      const line = (dy, cls, str) => text(bx + ip, by + dy, cls, escape(str), null, fit(str, cls, iw));
+      return (
+        box(bx, by, bw, bh) +
+        `<clipPath id="${id}"><rect x="${f1(bx)}" y="${f1(by)}" width="${f1(bw)}" ` +
+        `height="${bh}" rx="${R_BOX}"/></clipPath><g clip-path="url(#${id})">` +
+        line(28, "plain", value) + line(48, "cap", what) + line(64, "cap", when) + "</g>"
+      );
+    };
     // Last 14 days as two weeks of squares, right-aligned, today last
     const sq = 16, sg = 6, gw = 7 * sq + 6 * sg, gx = x + w - gw;
     const recent = Array.isArray(s.recent) ? s.recent.slice(-14) : [];
@@ -190,19 +229,29 @@ function streakBody(s) {
       `<rect x="${f1(gx + (i % 7) * (sq + sg))}" y="${f1(y + 8 + Math.floor(i / 7) * (sq + sg))}" ` +
       `width="${sq}" height="${sq}" rx="4" fill="${on ? ACCENT : "#ffffff"}" ` +
       `fill-opacity="${on ? 1 : 0.05}"/>`).join("");
+    // The big number keeps clear of the squares, the line under it clear of
+    // "last 14 days".
+    const last = "last 14 days", lastW = recent.length ? textWidth(last, "cap") + 12 : 0;
+    const big = String(cur), under = `${cur === 1 ? "day" : "days"} in a row · ${note}`;
     return (
       cells +
-      (recent.length ? text(x + w, y + 74, "cap", "last 14 days", "end") : "") +
-      text(x, y + 50, "huge", String(cur)) +
-      text(x + 4, y + 74, "lbl", `${cur === 1 ? "day" : "days"} in a row · ${escape(note)}`) +
-      box(x, by, bw, bh) +
-      text(x + 14, by + 26, "plain", escape(days(n(s.longest)))) +
-      text(x + 14, by + 46, "cap", `longest · ${escape(range)}`) +
-      box(x + bw + g, by, bw, bh) +
-      text(x + bw + g + 14, by + 26, "plain", escape(days(n(s.days)))) +
-      text(x + bw + g + 14, by + 46, "cap", `with commits · ${escape(since)}`)
+      (recent.length ? text(x + w, y + 74, "cap", last, "end") : "") +
+      text(x, y + 50, "huge", big, null, fit(big, "huge", recent.length ? gx - 12 - x : w)) +
+      text(x + 4, y + 74, "lbl", escape(under), null, fit(under, "lbl", w - 4 - lastW)) +
+      small(x, "sk1", days(n(s.longest)), "longest streak", longestRange(s)) +
+      small(x + bw + g, "sk2", days(n(s.days)), "days with commits", since)
     );
   };
+}
+
+// "Jan 10 – 14, 2025", "Jan 18 – Mar 20, 2026", "Dec 28, 2025 – Jan 4, 2026"
+function longestRange(s) {
+  const a = s.longestStart, b = s.longestEnd;
+  if (!day(a)) return "—";
+  if (!day(b) || a === b) return day(a, true);
+  if (a.slice(0, 4) !== b.slice(0, 4)) return `${day(a, true)} – ${day(b, true)}`;
+  if (a.slice(0, 7) === b.slice(0, 7)) return `${day(a)} – ${Number(b.slice(8))}, ${b.slice(0, 4)}`;
+  return `${day(a)} – ${day(b, true)}`;
 }
 
 function languagesBody(langs) {
