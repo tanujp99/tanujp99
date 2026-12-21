@@ -12,14 +12,10 @@
 
 
 
-<!-- Stats and languages cards, hidden 20 Dec 2026: the public service's numbers are wrong
-     (PR count off, languages weighed by old repos). Kept here, commented out, until the
-     self-generated cards replace them.
 <div align="center">
-  <img height=170 width=450 align="center" src="https://github-readme-stats.vercel.app/api?username=tanujp99&theme=calm&count_private=true&include_all_commits=true&&disable_animations=false&show_icons=false&hide=issues,contribs,stars&hide_border=true&border_radius=12" />
-  <img height=145 width=450 align="center" src="https://github-readme-stats.vercel.app/api/top-langs/?username=tanujp99&theme=calm&layout=compact&hide_border=true&langs_count=6&border_radius=12" />
+  <img width=450 align="center" src="github-metrics.svg" />
+  <img width=450 align="center" src="github-languages.svg" />
 </div>
--->
 
 
 [![Tanuj's github activity graph](https://gitshine.com/graph?username=tanujp99&theme=material)](https://github.com/tanujp99)
