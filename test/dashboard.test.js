@@ -203,19 +203,12 @@ test("dashboard: the PR numbers shrink together, only when the widest won't fit"
   assert.ok(big[0] < 24 && big.every((v) => v === big[0]), String(big));
 });
 
-test("dashboard: no backdrop; only the four cards carry a shadow", () => {
-  for (const svg of [dashboardSvg({ stats: {}, langs: {}, rhythm: commitRhythm([]) }), dashboardErrorSvg()]) {
-    // The panel is transparent: no full-size rect, no shell shadow
-    assert.ok(!svg.includes(`<rect width="${W}" height="${H}"`), "no full-size backdrop rect");
-    assert.doesNotMatch(svg, /id="main"|url\(#main\)/);
-  }
+test("dashboard: shell backdrop on the surface colour; four cards carry the panel shadow", () => {
   const svg = dashboardSvg({ stats: {}, langs: {}, rhythm: commitRhythm([]) });
-  const shadowed = [...svg.matchAll(/<rect [^>]*filter="url\(#(\w+)\)"[^>]*>/g)];
-  assert.equal(shadowed.length, 4); // the four cards
-  for (const [rect, id] of shadowed) {
-    assert.equal(id, "panel");
-    assert.match(rect, /fill="#3a3f53"/);
-  }
+  assert.match(svg, /<rect width="800" height="640"[^>]*fill="#161b22" filter="url\(#main\)"/);
+  const shadowed = [...svg.matchAll(/<rect [^>]*filter="url\(#panel\)"[^>]*>/g)];
+  assert.equal(shadowed.length, 4);
+  for (const [rect] of shadowed) assert.match(rect, /fill="#161b22"/);
 });
 
 test("dashboard: streak day cells are flat accent fills; no gradient, no longest-streak box", () => {
@@ -280,7 +273,7 @@ test("dashboard: the PR section carries the stats card's rounded stacked bar", (
 
   // ...in the dashboard's own colours: track, then merged = full accent,
   // open = the lifted accent, closed = muted grey. The card keeps its own.
-  assert.deepEqual(fills(dash), ["#444a5c", "#ca5074", "#dd94ab", "#5f6478"]);
+  assert.deepEqual(fills(dash), ["#444a5c", "#b39ddb", "#80cbc4", "#fff59d"]);
   assert.deepEqual(fills(orig), ["#37474f", "#ffab91", "#80cbc4", "#546e7a"]);
 
   // Same proportions, scaled to the section's width
