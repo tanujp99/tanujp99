@@ -163,7 +163,7 @@ test("dashboard: one fixed 4:3 SVG with stats, streak, languages and hours", asy
   // gitgetstreak (2, Jan 13 and 14 local), exocortex (1, Jan 12).
   // The fork and the unreadable repository add nothing.
   assert.ok(t.includes("8 commits · peak"), t);
-  assert.ok(t.includes("5 days|longest streak|Jan 10 – 14, 2025"), t);
+  assert.ok(!t.includes("longest"), t); // the longest streak is cut from the panel
   assert.ok(t.includes("6 days|days with commits|since 2025"), t);
 
   // Languages: forks and gitgetstreak's YAML share the bytes they own
@@ -205,6 +205,22 @@ test("dashboard: shadows only on the shell and the cards, which share its colour
   const shadowed = [...svg.matchAll(/<rect [^>]*filter="url\(#(\w+)\)"[^>]*>/g)];
   assert.equal(shadowed.length, 5); // shell + four cards
   for (const [rect] of shadowed) assert.match(rect, /fill="#3a3f53"/);
+});
+
+test("dashboard: streak day cells carry the accent gradient; no longest-streak box", () => {
+  const now = new Date("2026-12-21T18:00:00Z");
+  const dates = ["2026-12-19T18:00:00Z", "2026-12-20T18:00:00Z", "2026-12-21T17:00:00Z", "2026-12-10T18:00:00Z"];
+  const svg = dashboardSvg({ stats: {}, langs: {}, rhythm: commitRhythm(dates, now) });
+  assert.match(svg, /<linearGradient id="cell" x1="0" y1="0" x2="0" y2="1">/);
+  const cells = [...svg.matchAll(/<rect [^>]*width="16" height="16" rx="4" [^>]*\/>/g)].map((m) => m[0]);
+  assert.equal(cells.length, 14);
+  const on = cells.filter((c) => c.includes('fill="url(#cell)"'));
+  assert.equal(on.length, 4); // Dec 10, 19, 20, 21
+  for (const c of on) assert.doesNotMatch(c, /fill-opacity/);
+  assert.ok(!cells.some((c) => c.includes('fill="#ff90e8"')), "no flat accent cell");
+  const t = textOf(svg);
+  assert.ok(!/longest/.test(t), t);
+  assert.ok(t.includes("4 days|days with commits|since 2026"), t);
 });
 
 test("dashboard: the PR section carries the stats card's rounded stacked bar", () => {
@@ -321,11 +337,12 @@ test("dashboard: nothing in the streak card crosses its tile, at the longest val
     const svg = dashboardSvg({ rhythm: { hours: [], streak } });
     assertWellFormedSvg(svg);
     const { left, right, body, out } = streakTexts(svg);
-    assert.ok(out.length >= 8, `${out.length} texts`);
-    // The two small boxes: every line inside the box, inside its padding
+    assert.ok(out.length >= 5, `${out.length} texts`);
+    assert.ok(!out.some((t) => /longest/.test(t.s)), "longest streak is cut");
+    // The one box (days with commits): every line inside it, inside its padding
     const boxes = [...body.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="78" rx="12" fill/g)]
       .map((m) => [Number(m[1]), Number(m[1]) + Number(m[2]), m.index]);
-    assert.equal(boxes.length, 2);
+    assert.equal(boxes.length, 1);
     for (const t of out) {
       const ctx = `${t.cls} "${t.s}" ${t.x0.toFixed(1)}..${t.x1.toFixed(1)} (${JSON.stringify(streak)})`;
       assert.ok(t.x0 >= left - 0.05 && t.x1 <= right + 0.05, `outside the card: ${ctx}`);
@@ -340,24 +357,13 @@ test("dashboard: nothing in the streak card crosses its tile, at the longest val
     const sq = [...body.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="16"/g)].map((m) => Number(m[1]));
     const big = out.find((t) => t.cls === "huge");
     if (sq.length) assert.ok(big.x1 + 8 <= Math.min(...sq), `big number into the squares: ${big.x1}`);
-    // Small boxes clip as a backstop
-    assert.equal((body.match(/<g clip-path="url\(#sk[12]\)">/g) || []).length, 2);
+    // The box clips as a backstop
+    assert.equal((body.match(/<g clip-path="url\(#sk\)">/g) || []).length, 1);
   }
   // Ordinary values keep the design's sizes
   assert.ok(!/font-size:/.test(streakTexts(dashboardSvg({ rhythm: { streak: {
     current: 50, currentStart: "2026-11-02", longest: 62, longestStart: "2026-01-18",
     longestEnd: "2026-03-20", days: 446, firstDay: "2020-04-01", recent: Array(14).fill(true) } } })).body));
-  const t = textOf(dashboardSvg({ rhythm: { streak: cases[0] } }));
-  assert.ok(t.includes("Dec 28, 1999 – Sep 30, 2027"), t);
-});
-
-test("dashboard: the longest range drops what it repeats", () => {
-  const r = (a, b) => textOf(dashboardSvg({ rhythm: { streak: { longest: 2, longestStart: a, longestEnd: b } } }));
-  assert.ok(r("2025-01-10", "2025-01-14").includes("|Jan 10 – 14, 2025|"));
-  assert.ok(r("2026-01-18", "2026-03-20").includes("|Jan 18 – Mar 20, 2026|"));
-  assert.ok(r("2025-12-28", "2026-01-04").includes("|Dec 28, 2025 – Jan 4, 2026|"));
-  assert.ok(r("2026-05-23", "2026-05-23").includes("|May 23, 2026|"));
-  assert.ok(r(undefined, undefined).includes("|—|"));
 });
 
 // ---- streak and hours on fixed dates (Central time) ----

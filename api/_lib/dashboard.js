@@ -105,6 +105,11 @@ const DEFS =
   `<stop offset="0" stop-color="${ACCENT}" stop-opacity=".35"/>` +
   `<stop offset="1" stop-color="${ACCENT}" stop-opacity="0"/>` +
   "</linearGradient>" +
+  // The curve's top-down accent ramp at full strength, per streak day cell
+  `<linearGradient id="cell" x1="0" y1="0" x2="0" y2="1">` +
+  `<stop offset="0" stop-color="${ACCENT}" stop-opacity="1"/>` +
+  `<stop offset="1" stop-color="${ACCENT}" stop-opacity=".45"/>` +
+  "</linearGradient>" +
   "</defs>";
 
 const n = (x) => Number(x) || 0;
@@ -214,9 +219,9 @@ function streakBody(s) {
     const note = cur
       ? `since ${day(s.currentStart, true)}`
       : s.lastDay ? `last commit ${day(s.lastDay, true)}` : "no commits yet";
-    // Two boxes, three lines each (value / what / when). Every line is
+    // One box, full width, three lines (value / what / when). Every line is
     // shrunk to the box's inner width; the box clips as a backstop.
-    const g = 10, bh = 78, bw = (w - g) / 2, by = y + h - bh, ip = 14;
+    const bh = 78, bw = w, by = y + h - bh, ip = 14;
     const since = s.firstDay ? `since ${s.firstDay.slice(0, 4)}` : "—";
     const small = (bx, id, value, what, when) => {
       const iw = bw - 2 * ip;
@@ -233,8 +238,8 @@ function streakBody(s) {
     const recent = Array.isArray(s.recent) ? s.recent.slice(-14) : [];
     const cells = recent.map((on, i) =>
       `<rect x="${f1(gx + (i % 7) * (sq + sg))}" y="${f1(y + 8 + Math.floor(i / 7) * (sq + sg))}" ` +
-      `width="${sq}" height="${sq}" rx="4" fill="${on ? ACCENT : "#ffffff"}" ` +
-      `fill-opacity="${on ? 1 : 0.05}"/>`).join("");
+      `width="${sq}" height="${sq}" rx="4" ` +
+      (on ? 'fill="url(#cell)"/>' : 'fill="#ffffff" fill-opacity="0.05"/>')).join("");
     // The big number keeps clear of the squares, the line under it clear of
     // "last 14 days".
     const last = "last 14 days", lastW = recent.length ? textWidth(last, "cap") + 12 : 0;
@@ -244,20 +249,10 @@ function streakBody(s) {
       (recent.length ? text(x + w, y + 74, "cap", last, "end") : "") +
       text(x, y + 50, "huge", big, null, fit(big, "huge", recent.length ? gx - 12 - x : w)) +
       text(x + 4, y + 74, "lbl", escape(under), null, fit(under, "lbl", w - 4 - lastW)) +
-      small(x, "sk1", days(n(s.longest)), "longest streak", longestRange(s)) +
-      small(x + bw + g, "sk2", days(n(s.days)), "days with commits", since)
+      // The longest streak is cut; days with commits takes the whole row
+      small(x, "sk", days(n(s.days)), "days with commits", since)
     );
   };
-}
-
-// "Jan 10 – 14, 2025", "Jan 18 – Mar 20, 2026", "Dec 28, 2025 – Jan 4, 2026"
-function longestRange(s) {
-  const a = s.longestStart, b = s.longestEnd;
-  if (!day(a)) return "—";
-  if (!day(b) || a === b) return day(a, true);
-  if (a.slice(0, 4) !== b.slice(0, 4)) return `${day(a, true)} – ${day(b, true)}`;
-  if (a.slice(0, 7) === b.slice(0, 7)) return `${day(a)} – ${Number(b.slice(8))}, ${b.slice(0, 4)}`;
-  return `${day(a)} – ${day(b, true)}`;
 }
 
 function languagesBody(langs) {
