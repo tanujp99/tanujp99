@@ -205,10 +205,10 @@ test("dashboard: the PR numbers shrink together, only when the widest won't fit"
 
 test("dashboard: shell backdrop on the surface colour; four cards carry the panel shadow", () => {
   const svg = dashboardSvg({ stats: {}, langs: {}, rhythm: commitRhythm([]) });
-  assert.match(svg, /<rect width="800" height="640"[^>]*fill="#161b22" filter="url\(#main\)"/);
+  assert.match(svg, /<rect width="800" height="640"[^>]*fill="#1c2128" filter="url\(#main\)"/);
   const shadowed = [...svg.matchAll(/<rect [^>]*filter="url\(#panel\)"[^>]*>/g)];
   assert.equal(shadowed.length, 4);
-  for (const [rect] of shadowed) assert.match(rect, /fill="#161b22"/);
+  for (const [rect] of shadowed) assert.match(rect, /fill="#1c2128"/);
 });
 
 test("dashboard: streak day cells are flat accent fills; no gradient, no longest-streak box", () => {

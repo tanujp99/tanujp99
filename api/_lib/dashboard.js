@@ -14,14 +14,14 @@ export const W = 800;
 export const H = 640;
 
 // tanujp.com, dark theme (online-portfolio src/app/globals.css)
-const SURFACE = "#161b22"; // --card-bg: the shell and every card
+const SURFACE = "#1c2128"; // --card-bg: the shell and every card
 const FG = "#fafafd"; // --foreground
 const MUTED = "#adafb9"; // --foreground at 60% on the surface
 const ACCENT = "#ca5074"; // tanuj's profile accent
 const OTHER = "#5f6478"; // --button-bg, for "Other" languages
-const LIGHT = "#242a32"; // shadow highlight
-const DARK = "#060809"; // shadow
-const SUNK = "#0d1117"; // shell's inset shadow
+const LIGHT = "#2b333e"; // shadow highlight
+const DARK = "#0b0d10"; // shadow
+const SUNK = "#13171d"; // shell's inset shadow
 // The PR bar in the dashboard's own palette: merged is the full accent, open
 // the accent lifted 40% toward the foreground, closed-unmerged the muted
 // button grey. The track is white/5 on the surface (as the other tracks),
