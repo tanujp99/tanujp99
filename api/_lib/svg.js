@@ -81,13 +81,13 @@ function card(title, subtitle, body) {
 
 // Rounded horizontal bar made of [fraction, colour] segments. x0 and width
 // default to the card's padded row; the dashboard passes its own.
-function bar(y, height, parts, clipId, x0 = PAD, width = W - 2 * PAD) {
+function bar(y, height, parts, clipId, x0 = PAD, width = W - 2 * PAD, track = TRACK) {
   const r = height / 2;
   const out = [
     `<clipPath id="${clipId}"><rect x="${x0}" y="${y}" width="${width}" ` +
       `height="${height}" rx="${r}"/></clipPath>`,
     `<rect x="${x0}" y="${y}" width="${width}" height="${height}" ` +
-      `rx="${r}" fill="${TRACK}"/>`,
+      `rx="${r}" fill="${track}"/>`,
     `<g clip-path="url(#${clipId})"><g class="grow">`,
   ];
   let x = x0;
@@ -106,17 +106,19 @@ function bar(y, height, parts, clipId, x0 = PAD, width = W - 2 * PAD) {
 
 // The pull-request bar: merged, open, then closed-unmerged, each as a share
 // of everything authored, 8px high and fully rounded. Shared by the stats
-// card and the dashboard so both draw it the same way.
+// card and the dashboard so both draw it the same way. The colours default to
+// the stats card's; the dashboard passes its own palette.
 export const PR_BAR_H = 8;
-export function prBar(d, y, x0, width) {
+export const PR_COLOURS = { merged: ORANGE, open: TEAL, closed: SLATE, track: TRACK };
+export function prBar(d, y, x0, width, colours = PR_COLOURS) {
   const prs = n(d.prs), merged = n(d.merged), open = n(d.open);
   const closed = Math.max(prs - merged - open, 0);
   const total = Math.max(prs, 1);
   return bar(y, PR_BAR_H, [
-    [merged / total, ORANGE],
-    [open / total, TEAL],
-    [closed / total, SLATE],
-  ], "prbar", x0, width);
+    [merged / total, colours.merged],
+    [open / total, colours.open],
+    [closed / total, colours.closed],
+  ], "prbar", x0, width, colours.track);
 }
 
 // d: { prs, merged, open, repos, private, stars, followers }

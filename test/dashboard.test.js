@@ -262,12 +262,18 @@ test("dashboard: the PR section carries the stats card's rounded stacked bar", (
   const dash = grab(svg), orig = grab(card);
   const segs = (s) => [...s.matchAll(/<rect x="([\d.]+)" y="\d+" width="([\d.]+)" height="8" fill="([^"]+)"\/>/g)]
     .map((m) => [Number(m[1]), Number(m[2]), m[3]]);
-  const track = (s) => /<rect x="(\d+)" y="(\d+)" width="(\d+)" height="8" rx="4" fill="#37474f"\/>/.exec(s)
+  const track = (s) => /<rect x="(\d+)" y="(\d+)" width="(\d+)" height="8" rx="4" fill="#[0-9a-f]{6}"\/>/.exec(s)
     .slice(1).map(Number);
+  const fills = (s) => [...s.matchAll(/fill="([^"]+)"/g)].map((m) => m[1]);
 
-  // Same rounding, track, clip and colour order as the card: merged, open, closed
-  assert.equal(dash.replace(/(x|y|width)="[\d.]+"/g, ""), orig.replace(/(x|y|width)="[\d.]+"/g, ""));
-  assert.deepEqual(segs(dash).map((s) => s[2]), ["#ffab91", "#80cbc4", "#546e7a"]);
+  // Same rounding, clip and slice order as the card: merged, open, closed
+  const shape = (s) => s.replace(/(x|y|width|fill)="[^"]+"/g, "");
+  assert.equal(shape(dash), shape(orig));
+
+  // ...in the dashboard's own colours: track, then merged = full accent,
+  // open = the lifted accent, closed = muted grey. The card keeps its own.
+  assert.deepEqual(fills(dash), ["#444a5c", "#ca5074", "#dd94ab", "#5f6478"]);
+  assert.deepEqual(fills(orig), ["#37474f", "#ffab91", "#80cbc4", "#546e7a"]);
 
   // Same proportions, scaled to the section's width
   const [dx, dy, dw] = track(dash), [ox, , ow] = track(orig);

@@ -22,6 +22,11 @@ const OTHER = "#5f6478"; // --button-bg, for "Other" languages
 const LIGHT = "#454a62"; // shadow highlight
 const DARK = "#0f121b"; // shadow
 const SUNK = "#1a1d28"; // shell's inset shadow
+// The PR bar in the dashboard's own palette: merged is the full accent, open
+// the accent lifted 40% toward the foreground, closed-unmerged the muted
+// button grey. The track is white/5 on the surface (as the other tracks),
+// flattened to one colour because the shared bar takes no opacity.
+const PR_BAR = { merged: ACCENT, open: "#dd94ab", closed: OTHER, track: "#444a5c" };
 
 const PAD = 24; // shell padding
 const GAP = 20; // between cards
@@ -194,7 +199,7 @@ function statsBody(d) {
       return items.map(([v, c], i) => tile(x + i * (tw + g), ty, tw, th, v, c, accent,
         vs < CLASSES[vc][0] ? vs : null)).join("");
     };
-    return row(top, y, true) + prBar(d, by, x, w) + row(bottom, by + PR_BAR_H + bg, false);
+    return row(top, y, true) + prBar(d, by, x, w, PR_BAR) + row(bottom, by + PR_BAR_H + bg, false);
   };
 }
 
