@@ -12,7 +12,7 @@
 <br>
 
 <p align="center">
-  <a href="https://github.com/tanujp99"><img width="47%" src="https://stats.tanujp.com/api/stats" alt="Tanuj's GitHub stats"></a>&nbsp;&nbsp;&nbsp;<a href="https://github.com/tanujp99?tab=repositories"><img width="47%" src="https://stats.tanujp.com/api/top-langs" alt="Tanuj's top languages"></a>
+  <a href="https://github.com/tanujp99"><img width="800" src="https://stats.tanujp.com/api/dashboard" alt="Tanuj's GitHub dashboard"></a>
 </p>
 
 <br>
@@ -21,11 +21,6 @@
   <a href="https://github.com/tanujp99"><img src="https://gitshine.com/graph?username=tanujp99&theme=material" alt="Tanuj's GitHub activity graph"></a>
 </p>
 
-<br>
-
-<p align="center">
-  <a href="https://github.com/tanujp99"><img src="https://streak-stats.demolab.com?user=tanujp99&theme=material-palenight&hide_border=true" alt="Tanuj's GitHub streak"></a>
-</p>
 
 <br>
 
