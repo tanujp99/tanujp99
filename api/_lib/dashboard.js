@@ -162,33 +162,39 @@ function card(x, y, w, h, title, sub, body) {
   );
 }
 
+// Merged as a share of the authored pull requests that are closed.
+const mergeRate = (d) => Math.round((100 * n(d.merged)) / Math.max(n(d.prs) - n(d.open), 1));
+
 // Number tile: value over a caption, centred.
-function tile(x, y, w, h, value, caption, accent) {
+// vs: optional px size for the value (from fit()).
+function tile(x, y, w, h, value, caption, accent, vs) {
   return (
     box(x, y, w, h, accent ? ACCENT : "#ffffff") +
-    text(x + w / 2, y + h / 2 + 4, accent ? "num" : "plain", value, "middle") +
+    text(x + w / 2, y + h / 2 + 4, accent ? "num" : "plain", value, "middle", vs) +
     text(x + w / 2, y + h / 2 + 22, "cap", escape(caption), "middle")
   );
 }
 
 function statsBody(d) {
-  const prs = n(d.prs), merged = n(d.merged), open = n(d.open);
-  const rate = Math.round((100 * merged) / Math.max(prs - open, 1));
+  const prs = n(d.prs), merged = n(d.merged), open = n(d.open), reviews = n(d.reviews);
   return (x, y, w, h) => {
     // Two tile rows with the stats card's PR bar between them, spanning the
-    // card's padded width: authored, then merged / open / closed under it.
+    // card's padded width: the pull request numbers, then the bar, then the
+    // account. Each row shares one value size, shrunk only if the row's
+    // widest number wouldn't fit its tile.
     const g = 10, bg = 12, th = (h - 2 * bg - PR_BAR_H) / 2;
-    const w4 = (w - 3 * g) / 4, w3 = (w - 2 * g) / 3;
-    const top = [[prs, "authored"], [merged, "merged"], [open, "open"], [`${rate}%`, "merge rate"]];
     const priv = n(d.private) ? `repos · ${n(d.private)} private` : "repos";
+    const top = [[prs, "authored"], [merged, "merged"], [open, "open"], [reviews, "reviews"]];
     const bottom = [[n(d.repos), priv], [n(d.stars), "stars"], [n(d.followers), "followers"]];
     const by = y + th + bg;
-    return (
-      top.map(([v, c], i) => tile(x + i * (w4 + g), y, w4, th, v, c, true)).join("") +
-      prBar(d, by, x, w) +
-      bottom.map(([v, c], i) =>
-        tile(x + i * (w3 + g), by + PR_BAR_H + bg, w3, th, v, c, false)).join("")
-    );
+    const row = (items, ty, accent) => {
+      const tw = (w - (items.length - 1) * g) / items.length, iw = tw - 4;
+      const vc = accent ? "num" : "plain";
+      const vs = Math.min(...items.map(([v]) => fit(String(v), vc, iw) || CLASSES[vc][0]));
+      return items.map(([v, c], i) => tile(x + i * (tw + g), ty, tw, th, v, c, accent,
+        vs < CLASSES[vc][0] ? vs : null)).join("");
+    };
+    return row(top, y, true) + prBar(d, by, x, w) + row(bottom, by + PR_BAR_H + bg, false);
   };
 }
 
@@ -356,7 +362,7 @@ export function dashboardSvg(d) {
     `<rect width="${W}" height="${H}" rx="${R_SHELL}" fill="${SURFACE}" filter="url(#main)"/>` +
     text(PAD + 4, PAD + 22, "name", USER) +
     text(W - PAD - 4, PAD + 21, "tag", "GitHub", "end") +
-    card(PAD, top, cw, ch, "Pull requests", "authored", statsBody(stats)) +
+    card(PAD, top, cw, ch, "Pull requests", `${mergeRate(stats)}% merge rate`, statsBody(stats)) +
     card(x2, top, cw, ch, "Commit streak", "all sources", streakBody(streak)) +
     card(PAD, y2, cw, ch, "Languages", "by code size", languagesBody(d.langs)) +
     card(x2, y2, cw, ch, "Commits by hour",

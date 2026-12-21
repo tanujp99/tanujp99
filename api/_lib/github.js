@@ -29,10 +29,11 @@ query($cursor: String) {
 }`;
 
 const PR_QUERY = `
-query($all: String!, $merged: String!, $open: String!) {
+query($all: String!, $merged: String!, $open: String!, $reviewed: String!) {
   all: search(query: $all, type: ISSUE) { issueCount }
   merged: search(query: $merged, type: ISSUE) { issueCount }
   open: search(query: $open, type: ISSUE) { issueCount }
+  reviewed: search(query: $reviewed, type: ISSUE) { issueCount }
 }`;
 
 export class CardError extends Error {}
@@ -80,6 +81,8 @@ async function prCounts() {
     all: base,
     merged: `${base} is:merged`,
     open: `${base} is:open`,
+    // Pull requests the viewer has reviewed (anyone's, private included)
+    reviewed: `reviewed-by:${USER} is:pr`,
   });
 }
 
@@ -93,6 +96,7 @@ function summarise(viewer, own, prs) {
     prs: prs.all.issueCount,
     merged: prs.merged.issueCount,
     open: prs.open.issueCount,
+    reviews: prs.reviewed ? prs.reviewed.issueCount : 0,
     repos: own.length,
     private: own.filter((r) => r.isPrivate).length,
     stars: own.reduce((s, r) => s + r.stargazerCount, 0),

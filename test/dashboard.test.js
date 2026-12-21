@@ -110,7 +110,8 @@ beforeEach(() => {
         createdAt: "2024-03-01T00:00:00Z" } });
     }
     if (q.includes("search(")) {
-      return ok({ all: { issueCount: 34 }, merged: { issueCount: 21 }, open: { issueCount: 4 } });
+      return ok({ all: { issueCount: 34 }, merged: { issueCount: 21 }, open: { issueCount: 4 },
+        reviewed: { issueCount: 6 } });
     }
     if (q.includes("contributionsCollection")) return ok({ viewer: CONTRIBUTED });
     if (q.includes("repository(owner")) {
@@ -153,7 +154,7 @@ test("dashboard: one fixed 4:3 SVG with stats, streak, languages and hours", asy
   const t = textOf(res.body);
 
   // Pull requests and repositories: forks out, private counted
-  for (const s of ["34|authored", "21|merged", "4|open", "70%|merge rate",
+  for (const s of ["34|authored", "21|merged", "4|open", "6|reviews", "Pull requests|70% merge rate",
     "5|repos · 3 private", "4|stars", "42|followers"]) {
     assert.ok(t.includes(s), `missing ${s}`);
   }
@@ -169,6 +170,10 @@ test("dashboard: one fixed 4:3 SVG with stats, streak, languages and hours", asy
   assert.ok(t.includes("TypeScript|74.9%"), t); // 6000 / 8010
   assert.ok(!t.includes("|C|"), "fork's language left out");
 
+  // Reviews given: pull requests the viewer has reviewed, anyone's
+  const search = calls.find((c) => c.body.query.includes("search("));
+  assert.equal(search.body.variables.reviewed, "reviewed-by:tanujp99 is:pr");
+
   // Asked as the viewer, every page fetched, token only in the header
   const repoPages = calls.filter((c) => c.body.query.includes("repositories("));
   assert.equal(repoPages.length, 2);
@@ -180,6 +185,19 @@ test("dashboard: one fixed 4:3 SVG with stats, streak, languages and hours", asy
   assert.ok(!res.body.includes(FAKE_TOKEN));
   assert.equal(errors.length, 1, "the unreadable repository is logged once");
   assert.ok(!res.body.includes("other/"), "repositories are never named");
+});
+
+test("dashboard: the PR numbers shrink together, only when the widest won't fit", () => {
+  const sizes = (stats) => {
+    const svg = dashboardSvg({ stats });
+    const sec = svg.slice(svg.indexOf("Pull requests"), svg.indexOf("Commit streak"));
+    return [...sec.matchAll(/class="num" text-anchor="middle"( style="font-size:(\d+)px")?>/g)]
+      .map((m) => (m[2] ? Number(m[2]) : 24));
+  };
+  assert.deepEqual(sizes({ prs: 113, merged: 97, open: 7, reviews: 2 }), [24, 24, 24, 24]);
+  const big = sizes({ prs: 123456, merged: 1, open: 1, reviews: 1 });
+  assert.equal(big.length, 4);
+  assert.ok(big[0] < 24 && big.every((v) => v === big[0]), String(big));
 });
 
 test("dashboard: shadows only on the shell and the cards, which share its colour", () => {
@@ -376,6 +394,21 @@ test("rhythm: a streak ending yesterday is still current; a gap ends it", () => 
   r = commitRhythm([day(21), "2026-12-21T07:00:00Z"], NOW);
   assert.equal(r.streak.current, 1);
   assert.equal(r.streak.days, 1);
+});
+
+test("rhythm: the busiest day is the biggest commit count, read on Central time", () => {
+  const r = commitRhythm([
+    "2026-12-10T18:00:00Z", "2026-12-10T19:00:00Z",
+    "2026-12-12T03:00:00Z", "2026-12-12T04:00:00Z", "2026-12-12T05:30:00Z", // Dec 11 local
+    "2026-12-12T07:00:00Z", // 01:00 Dec 12 local
+  ], NOW);
+  assert.equal(r.streak.busiest, 3);
+  assert.equal(r.streak.busiestDay, "2026-12-11");
+  // A tie goes to the most recent day; no commits, no day
+  const t = commitRhythm(["2026-12-15T18:00:00Z", "2026-12-03T18:00:00Z"], NOW);
+  assert.deepEqual([t.streak.busiest, t.streak.busiestDay], [1, "2026-12-15"]);
+  const e = commitRhythm([], NOW);
+  assert.deepEqual([e.streak.busiest, e.streak.busiestDay], [0, null]);
 });
 
 test("rhythm: across a month and DST change, consecutive days still join", () => {

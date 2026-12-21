@@ -25,12 +25,20 @@ const toKey = (num) => new Date(num * DAY_MS).toISOString().slice(0, 10);
 export function commitRhythm(dates, now = new Date(), tz = TZ, hourDates = dates) {
   const hours = new Array(24).fill(0);
   const days = new Set();
+  const perDay = new Map(); // day -> commits that day
   let commits = 0;
   for (const d of dates) {
     const t = new Date(d);
     if (isNaN(t)) continue;
-    days.add(toNum(parts(t, tz).day));
+    const k = toNum(parts(t, tz).day);
+    days.add(k);
+    perDay.set(k, (perDay.get(k) || 0) + 1);
     commits++;
+  }
+  // The single biggest commit day; on a tie, the most recent one.
+  let busiest = 0, busiestDay = null;
+  for (const [k, c] of perDay) {
+    if (c > busiest || (c === busiest && k > busiestDay)) { busiest = c; busiestDay = k; }
   }
   for (const d of hourDates) {
     const t = new Date(d);
@@ -63,6 +71,7 @@ export function commitRhythm(dates, now = new Date(), tz = TZ, hourDates = dates
       current, currentStart: key(currentStart), recent,
       longest, longestStart: key(longestStart), longestEnd: key(longestEnd),
       days: days.size, commits,
+      busiest, busiestDay: key(busiestDay),
       firstDay: key(sorted.length ? sorted[0] : null),
       lastDay: key(sorted.length ? sorted[sorted.length - 1] : null),
     },
