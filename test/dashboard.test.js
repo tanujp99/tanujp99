@@ -165,6 +165,9 @@ test("dashboard: one fixed 4:3 SVG with stats, streak, languages and hours", asy
   assert.ok(t.includes("8 commits · peak"), t);
   assert.ok(!t.includes("longest"), t); // the longest streak is cut from the panel
   assert.ok(t.includes("6 days|days with commits|since 2025"), t);
+  // Busiest day: Jan 10 local (a1, a2) and Jan 12 local (a3, e1) tie at two;
+  // the tie goes to the later day
+  assert.ok(t.includes("2 commits|busiest day|Jan 12, 2025|6 days"), t);
 
   // Languages: forks and gitgetstreak's YAML share the bytes they own
   assert.ok(t.includes("TypeScript|74.9%"), t); // 6000 / 8010
@@ -220,7 +223,7 @@ test("dashboard: streak day cells carry the accent gradient; no longest-streak b
   assert.ok(cells.every((c) => /fill="(url\(#cell\)|#ffffff)"/.test(c)), "no flat accent cell");
   const t = textOf(svg);
   assert.ok(!/longest/.test(t), t);
-  assert.ok(t.includes("4 days|days with commits|since 2026"), t);
+  assert.ok(t.includes("1 commit|busiest day|Dec 21, 2026|4 days|days with commits|since 2026"), t);
 });
 
 test("dashboard: the PR section carries the stats card's rounded stacked bar", () => {
@@ -325,9 +328,11 @@ function streakTexts(svg) {
 test("dashboard: nothing in the streak card crosses its tile, at the longest values", () => {
   const cases = [
     { current: 9999, currentStart: "2026-09-30", longest: 9999, longestStart: "1999-12-28",
-      longestEnd: "2027-09-30", days: 99999, firstDay: "1999-12-28", recent: Array(14).fill(true) },
+      longestEnd: "2027-09-30", days: 99999, firstDay: "1999-12-28", recent: Array(14).fill(true),
+      busiest: 99999, busiestDay: "2027-09-30" },
     { current: 0, lastDay: "2026-12-31", longest: 365, longestStart: "2025-09-27",
-      longestEnd: "2026-09-27", days: 1000, firstDay: "2008-01-01", recent: Array(14).fill(false) },
+      longestEnd: "2026-09-27", days: 1000, firstDay: "2008-01-01", recent: Array(14).fill(false),
+      busiest: 1, busiestDay: "2026-05-23" },
     { current: 1, currentStart: "2026-05-23", longest: 1, longestStart: "2026-05-23",
       longestEnd: "2026-05-23", days: 1, firstDay: "2026-05-23", recent: [] },
     { current: 123, currentStart: "2026-08-20", longest: 444, longestStart: "2024-12-28",
@@ -339,10 +344,11 @@ test("dashboard: nothing in the streak card crosses its tile, at the longest val
     const { left, right, body, out } = streakTexts(svg);
     assert.ok(out.length >= 5, `${out.length} texts`);
     assert.ok(!out.some((t) => /longest/.test(t.s)), "longest streak is cut");
-    // The one box (days with commits): every line inside it, inside its padding
+    // The two boxes (busiest day, days with commits): every line inside its
+    // box, inside its padding
     const boxes = [...body.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="78" rx="12" fill/g)]
       .map((m) => [Number(m[1]), Number(m[1]) + Number(m[2]), m.index]);
-    assert.equal(boxes.length, 1);
+    assert.equal(boxes.length, 2);
     for (const t of out) {
       const ctx = `${t.cls} "${t.s}" ${t.x0.toFixed(1)}..${t.x1.toFixed(1)} (${JSON.stringify(streak)})`;
       assert.ok(t.x0 >= left - 0.05 && t.x1 <= right + 0.05, `outside the card: ${ctx}`);
@@ -357,13 +363,14 @@ test("dashboard: nothing in the streak card crosses its tile, at the longest val
     const sq = [...body.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="16"/g)].map((m) => Number(m[1]));
     const big = out.find((t) => t.cls === "huge");
     if (sq.length) assert.ok(big.x1 + 8 <= Math.min(...sq), `big number into the squares: ${big.x1}`);
-    // The box clips as a backstop
-    assert.equal((body.match(/<g clip-path="url\(#sk\)">/g) || []).length, 1);
+    // The boxes clip as a backstop
+    assert.equal((body.match(/<g clip-path="url\(#sk[12]\)">/g) || []).length, 2);
   }
   // Ordinary values keep the design's sizes
   assert.ok(!/font-size:/.test(streakTexts(dashboardSvg({ rhythm: { streak: {
     current: 50, currentStart: "2026-11-02", longest: 62, longestStart: "2026-01-18",
-    longestEnd: "2026-03-20", days: 446, firstDay: "2020-04-01", recent: Array(14).fill(true) } } })).body));
+    longestEnd: "2026-03-20", days: 446, firstDay: "2020-04-01", recent: Array(14).fill(true),
+    busiest: 71, busiestDay: "2026-09-30" } } })).body));
 });
 
 // ---- streak and hours on fixed dates (Central time) ----

@@ -219,10 +219,12 @@ function streakBody(s) {
     const note = cur
       ? `since ${day(s.currentStart, true)}`
       : s.lastDay ? `last commit ${day(s.lastDay, true)}` : "no commits yet";
-    // One box, full width, three lines (value / what / when). Every line is
+    // Two boxes, three lines each (value / what / when). Every line is
     // shrunk to the box's inner width; the box clips as a backstop.
-    const bh = 78, bw = w, by = y + h - bh, ip = 14;
+    const g = 10, bh = 78, bw = (w - g) / 2, by = y + h - bh, ip = 14;
     const since = s.firstDay ? `since ${s.firstDay.slice(0, 4)}` : "—";
+    const most = n(s.busiest);
+    const busiest = `${most} ${most === 1 ? "commit" : "commits"}`;
     const small = (bx, id, value, what, when) => {
       const iw = bw - 2 * ip;
       const line = (dy, cls, str) => text(bx + ip, by + dy, cls, escape(str), null, fit(str, cls, iw));
@@ -249,8 +251,9 @@ function streakBody(s) {
       (recent.length ? text(x + w, y + 74, "cap", last, "end") : "") +
       text(x, y + 50, "huge", big, null, fit(big, "huge", recent.length ? gx - 12 - x : w)) +
       text(x + 4, y + 74, "lbl", escape(under), null, fit(under, "lbl", w - 4 - lastW)) +
-      // The longest streak is cut; days with commits takes the whole row
-      small(x, "sk", days(n(s.days)), "days with commits", since)
+      // The busiest day sits where the longest streak was
+      small(x, "sk1", busiest, "busiest day", day(s.busiestDay, true) || "—") +
+      small(x + bw + g, "sk2", days(n(s.days)), "days with commits", since)
     );
   };
 }
