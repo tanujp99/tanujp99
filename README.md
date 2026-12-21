@@ -7,8 +7,7 @@
 <div align="center">
 
 I build backends that stay up when the traffic doesn't behave.<br>
-Java, Spring Boot, microservices, Python, Kafka, real-time event systems.<br>
-Right now: AI sports commentary at **Fayble**.
+Java, Spring Boot, microservices, Python, Kafka, real-time event systems.
 
 </div>
 
