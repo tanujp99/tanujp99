@@ -24,7 +24,7 @@ const DARK = "#0f121b"; // shadow
 // the accent lifted 40% toward the foreground, closed-unmerged the muted
 // button grey. The track is white/5 on the surface (as the other tracks),
 // flattened to one colour because the shared bar takes no opacity.
-const PR_BAR = { merged: "#a5d6a7", open: "#90caf9", closed: "#ef9a9a", track: "#444a5c" };
+const PR_BAR = { merged: "#b39ddb", open: "#80cbc4", closed: "#fff59d", track: "#444a5c" };
 
 const PAD = 24; // shell padding
 const GAP = 20; // between cards
