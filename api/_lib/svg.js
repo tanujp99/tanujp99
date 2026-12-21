@@ -51,7 +51,7 @@ export function escape(s) {
 }
 
 // Only #rgb / #rrggbb colours reach an attribute; anything else is slate.
-function colour(c) {
+export function colour(c) {
   return /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(c || "") ? c : SLATE;
 }
 

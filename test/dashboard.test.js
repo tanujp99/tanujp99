@@ -1,0 +1,258 @@
+// The dashboard against mocked GitHub responses, plus the streak and hour
+// arithmetic on fixed dates. No network: fetch is replaced for the whole file.
+
+import { test, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+
+import dashboard from "../api/dashboard.js";
+import { commitRhythm } from "../api/_lib/rhythm.js";
+import { dashboardSvg, dashboardErrorSvg, W, H } from "../api/_lib/dashboard.js";
+import { assertWellFormedSvg } from "./wellformed.js";
+
+const FAKE_TOKEN = "test-token-not-real";
+
+function hist(dates, next = null) {
+  return {
+    pageInfo: { hasNextPage: !!next, endCursor: next },
+    nodes: dates.map(([oid, authoredDate]) => ({ oid, authoredDate })),
+  };
+}
+const branch = (h) => ({ target: { history: h } });
+
+function repo(nameWithOwner, { priv = false, fork = false, stars = 0, langs = [], history = null }) {
+  return {
+    nameWithOwner, isPrivate: priv, isFork: fork, stargazerCount: stars,
+    languages: { edges: langs.map(([name, color, size]) => ({ size, node: { name, color } })) },
+    defaultBranchRef: history ? branch(history) : null,
+  };
+}
+
+// Times are UTC; Central is UTC-6 in January, UTC-5 in July.
+const PAGES = [
+  {
+    followers: { totalCount: 42 },
+    repositories: {
+      pageInfo: { hasNextPage: true, endCursor: "c1" },
+      nodes: [
+        repo("tanujp99/app", {
+          stars: 3, langs: [["TypeScript", "#3178c6", 6000]],
+          history: hist([["a1", "2025-01-10T20:30:00Z"], ["a2", "2025-01-11T03:15:00Z"]], "h1"),
+        }),
+        // machine-made: counts as a repository, never as commits
+        repo("tanujp99/gitgetstreak", {
+          priv: true, langs: [["YAML", null, 10]],
+          history: hist([["g1", "2025-01-13T06:00:00Z"], ["g2", "2025-01-14T06:00:00Z"]]),
+        }),
+        repo("tanujp99/forked", {
+          fork: true, stars: 99, langs: [["C", "#555555", 100000]],
+          history: hist([["f1", "2025-01-15T12:00:00Z"]]),
+        }),
+      ],
+    },
+  },
+  {
+    followers: { totalCount: 42 },
+    repositories: {
+      pageInfo: { hasNextPage: false, endCursor: null },
+      nodes: [
+        repo("tanujp99/secret", {
+          priv: true, stars: 1, langs: [["Rust", "#dea584", 2000]],
+          history: hist([["s1", "2025-07-01T05:30:00Z"]]),
+        }),
+        repo("tanujp99/empty", { priv: false }),
+      ],
+    },
+  },
+];
+
+const HISTORIES = {
+  "tanujp99/app@h1": hist([["a3", "2025-01-12T15:00:00Z"], ["a1", "2025-01-10T20:30:00Z"]]),
+  "other/lib@": hist([["o1", "2025-01-11T16:00:00Z"]]),
+};
+
+const CONTRIBUTED = {
+  y2024: { commitContributionsByRepository: [
+    { repository: { nameWithOwner: "other/lib", isFork: false } },
+    { repository: { nameWithOwner: "tanujp99/app", isFork: false } }, // owned: not fetched again
+  ] },
+  y2025: { commitContributionsByRepository: [
+    { repository: { nameWithOwner: "other/gone", isFork: false } }, // unreadable: skipped
+    { repository: { nameWithOwner: "other/afork", isFork: true } },
+  ] },
+};
+
+let calls, realFetch, realToken, mode, errors, realError;
+
+beforeEach(() => {
+  calls = [];
+  errors = [];
+  mode = "ok";
+  realFetch = globalThis.fetch;
+  realToken = process.env.GH_TOKEN;
+  realError = console.error;
+  console.error = (...a) => errors.push(a.join(" "));
+  process.env.GH_TOKEN = FAKE_TOKEN;
+  globalThis.fetch = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    const v = body.variables || {};
+    calls.push({ auth: opts.headers.Authorization, body });
+    const ok = (data) => ({ ok: true, status: 200, json: async () => ({ data }) });
+    const fail = (message) => ({ ok: true, status: 200, json: async () => ({ errors: [{ message }] }) });
+    if (mode === "http") return { ok: false, status: 502, json: async () => ({}) };
+    if (mode === "gqlerr") return fail(`bad ${FAKE_TOKEN}`);
+    const q = body.query;
+    if (q.includes("createdAt")) {
+      return ok({ viewer: { id: "U_1", login: mode === "other" ? "someone-else" : "tanujp99",
+        createdAt: "2024-03-01T00:00:00Z" } });
+    }
+    if (q.includes("search(")) {
+      return ok({ all: { issueCount: 34 }, merged: { issueCount: 21 }, open: { issueCount: 4 } });
+    }
+    if (q.includes("contributionsCollection")) return ok({ viewer: CONTRIBUTED });
+    if (q.includes("repository(owner")) {
+      const h = HISTORIES[`${v.owner}/${v.name}@${v.after || ""}`];
+      if (!h) return fail("Could not resolve to a Repository");
+      return ok({ repository: { defaultBranchRef: branch(h) } });
+    }
+    if (q.includes("repositories(")) return ok({ viewer: v.cursor ? PAGES[1] : PAGES[0] });
+    throw new Error("unexpected query");
+  };
+});
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+  console.error = realError;
+  if (realToken === undefined) delete process.env.GH_TOKEN;
+  else process.env.GH_TOKEN = realToken;
+});
+
+async function call(handler) {
+  const res = {
+    statusCode: 0, headers: {},
+    setHeader(k, val) { this.headers[k.toLowerCase()] = val; },
+    end(b) { this.body = b; },
+  };
+  await handler({ method: "GET", query: {}, headers: {} }, res);
+  return res;
+}
+
+const textOf = (svg) => [...svg.matchAll(/>([^<>]+)</g)].map((m) => m[1]).join("|");
+
+test("dashboard: one fixed 4:3 SVG with stats, streak, languages and hours", async () => {
+  const res = await call(dashboard);
+  assert.equal(res.statusCode, 200);
+  assert.match(res.headers["content-type"], /^image\/svg\+xml/);
+  assert.match(res.headers["cache-control"], /max-age=3600\b/);
+  assertWellFormedSvg(res.body);
+  assert.match(res.body, new RegExp(`^<svg [^>]*width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"`));
+  assert.equal(W * 3, H * 4);
+  const t = textOf(res.body);
+
+  // Pull requests and repositories: forks out, private counted
+  for (const s of ["34|authored", "21|merged", "4|open", "70%|merge rate",
+    "4|repos · 2 private", "4|stars", "42|followers"]) {
+    assert.ok(t.includes(s), `missing ${s}`);
+  }
+
+  // Commits: app (3, one oid seen twice), secret (1), other/lib (1).
+  // gitgetstreak, the fork and the unreadable repository add nothing.
+  assert.ok(t.includes("5 commits · peak"), t);
+  assert.ok(t.includes("3 days|longest · Jan 10 – Jan 12, 2025"), t);
+  assert.ok(t.includes("4 days|with commits · since 2025"), t);
+
+  // Languages: forks and gitgetstreak's YAML share the bytes they own
+  assert.ok(t.includes("TypeScript|74.9%"), t); // 6000 / 8010
+  assert.ok(!t.includes("|C|"), "fork's language left out");
+
+  // Asked as the viewer, every page fetched, token only in the header
+  const repoPages = calls.filter((c) => c.body.query.includes("repositories("));
+  assert.equal(repoPages.length, 2);
+  assert.equal(repoPages[0].body.variables.id, "U_1");
+  const histories = calls.filter((c) => c.body.query.includes("repository(owner"))
+    .map((c) => `${c.body.variables.owner}/${c.body.variables.name}`).sort();
+  assert.deepEqual(histories, ["other/gone", "other/lib", "tanujp99/app"]);
+  assert.ok(calls.every((c) => c.auth === `bearer ${FAKE_TOKEN}`));
+  assert.ok(!res.body.includes(FAKE_TOKEN));
+  assert.equal(errors.length, 1, "the unreadable repository is logged once");
+  assert.ok(!res.body.includes("other/"), "repositories are never named");
+});
+
+test("dashboard: shadows only on the shell and the cards, which share its colour", () => {
+  const svg = dashboardSvg({ stats: {}, langs: {}, rhythm: commitRhythm([]) });
+  const shadowed = [...svg.matchAll(/<rect [^>]*filter="url\(#(\w+)\)"[^>]*>/g)];
+  assert.equal(shadowed.length, 5); // shell + four cards
+  for (const [rect] of shadowed) assert.match(rect, /fill="#3a3f53"/);
+});
+
+test("dashboard: odd input is escaped, bad colours fall back, empty data renders", () => {
+  const svg = dashboardSvg({
+    stats: { prs: "x" },
+    langs: { 'Weird<&>"': [10, 'red" onload="x'] },
+    rhythm: { hours: [1, "nope"], streak: { current: 2, currentStart: "<b>" } },
+  });
+  assertWellFormedSvg(svg);
+  assert.ok(svg.includes(">Weird&lt;&amp;&gt;&quot;<"));
+  assert.ok(!svg.includes("onload"));
+  assertWellFormedSvg(dashboardSvg({}));
+  assertWellFormedSvg(dashboardErrorSvg());
+});
+
+for (const m of ["http", "gqlerr", "other", "notoken"]) {
+  test(`dashboard: ${m} failure gives the error panel, short cache, no detail`, async () => {
+    mode = m;
+    if (m === "notoken") delete process.env.GH_TOKEN;
+    const res = await call(dashboard);
+    assert.match(res.headers["cache-control"], /max-age=300\b/);
+    assertWellFormedSvg(res.body);
+    assert.match(res.body, new RegExp(`width="${W}" height="${H}"`));
+    assert.match(res.body, /Numbers unavailable/);
+    assert.ok(!res.body.includes(FAKE_TOKEN));
+    assert.ok(!/GitHub API|GH_TOKEN|someone-else/.test(res.body));
+    assert.equal(errors.length, 1);
+    if (m === "notoken") assert.equal(calls.length, 0);
+  });
+}
+
+// ---- streak and hours on fixed dates (Central time) ----
+
+const NOW = new Date("2026-12-21T16:00:00Z"); // 10:00 on Dec 21 in Chicago
+
+test("rhythm: days and hours are read on Central time", () => {
+  const r = commitRhythm([
+    "2026-12-21T05:30:00Z", // 23:30 Dec 20 local, not Dec 21
+    "2026-07-04T04:30:00Z", // 23:30 Jul 3 local (summer, UTC-5)
+    "not a date",
+  ], NOW);
+  assert.equal(r.hours[23], 2);
+  assert.equal(r.streak.commits, 2);
+  assert.equal(r.streak.firstDay, "2026-07-03");
+  assert.equal(r.streak.lastDay, "2026-12-20");
+});
+
+test("rhythm: a streak ending yesterday is still current; a gap ends it", () => {
+  const day = (d) => `2026-12-${d}T18:00:00Z`;
+  let r = commitRhythm([day(18), day(19), day(19), day(20)], NOW);
+  assert.equal(r.streak.current, 3);
+  assert.equal(r.streak.currentStart, "2026-12-18");
+  assert.deepEqual(r.streak.recent.slice(-4), [true, true, true, false]);
+  assert.equal(r.streak.recent.length, 14);
+
+  r = commitRhythm([day(10), day(11), day(12), day(13), day(19)], NOW);
+  assert.equal(r.streak.current, 0);
+  assert.equal(r.streak.longest, 4);
+  assert.equal(r.streak.longestStart, "2026-12-10");
+  assert.equal(r.streak.longestEnd, "2026-12-13");
+  assert.equal(r.streak.days, 5);
+
+  r = commitRhythm([day(21), "2026-12-21T07:00:00Z"], NOW);
+  assert.equal(r.streak.current, 1);
+  assert.equal(r.streak.days, 1);
+});
+
+test("rhythm: across a month and DST change, consecutive days still join", () => {
+  // noon local each day: CDT (UTC-5) on Oct 31, CST (UTC-6) from Nov 1
+  const r = commitRhythm(
+    ["2026-10-31T17:00:00Z", "2026-11-01T18:00:00Z", "2026-11-02T18:00:00Z"], NOW);
+  assert.equal(r.streak.longest, 3);
+  assert.equal(r.hours[12], 3);
+});

@@ -1,0 +1,317 @@
+// SVG rendering for the dashboard: one fixed 4:3 panel holding pull
+// requests, the commit streak, languages and the by-hour commit curve.
+// Pure functions: data in, string out.
+//
+// Theme: tanujp.com's dark theme, with its accent. The panel is the
+// portfolio's shell (card colour, sunk with its inset shadow); the four cards
+// are raised with the portfolio's panel shadow, and they share the shell's
+// colour, which is what lets that shadow read. Everything inside a card is
+// flat: tinted boxes, no shadow.
+
+import { USER, escape, colour } from "./svg.js";
+
+export const W = 800;
+export const H = 600;
+
+// tanujp.com, dark theme (online-portfolio src/app/globals.css)
+const SURFACE = "#3a3f53"; // --card-bg: the shell and every card
+const FG = "#fafafd"; // --foreground
+const MUTED = "#adafb9"; // --foreground at 60% on the surface
+const ACCENT = "#ff90e8"; // dark-accent
+const OTHER = "#5f6478"; // --button-bg, for "Other" languages
+const LIGHT = "#454a62"; // shadow highlight
+const DARK = "#0f121b"; // shadow
+const SUNK = "#1a1d28"; // shell's inset shadow
+
+const PAD = 24; // shell padding
+const GAP = 20; // between cards
+const IN = 20; // card padding
+const R_SHELL = 28; // rounded-shell 1.75rem
+const R_CARD = 16; // rounded-card 1rem
+const R_BOX = 12; // rounded-box 0.75rem
+const TOP_LANGS = 7;
+
+const FONT =
+  '"Bricolage Grotesque","Segoe UI",Ubuntu,-apple-system,BlinkMacSystemFont,' +
+  '"Noto Sans",Helvetica,Arial,sans-serif';
+
+const STYLE =
+  "<style>" +
+  `text{font-family:${FONT};fill:${FG}}` +
+  ".name{font-size:20px;font-weight:800;font-stretch:125%}" +
+  `.tag{font-size:12px;fill:${MUTED}}` +
+  ".h{font-size:15px;font-weight:700;font-stretch:125%}" +
+  `.sub{font-size:11px;fill:${MUTED}}` +
+  `.num{font-size:24px;font-weight:800;font-stretch:125%;fill:${ACCENT};font-variant-numeric:tabular-nums}` +
+  ".plain{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}" +
+  `.huge{font-size:60px;font-weight:900;font-stretch:125%;fill:${ACCENT};font-variant-numeric:tabular-nums}` +
+  ".lbl{font-size:12px}" +
+  `.cap{font-size:11px;fill:${MUTED}}` +
+  ".pct{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}" +
+  `.axis{font-size:10px;fill:${MUTED};font-variant-numeric:tabular-nums}` +
+  ".fade{animation:fade .9s ease-in-out backwards}" +
+  ".grow{animation:grow 1.2s ease-in-out backwards;transform-box:fill-box;transform-origin:left}" +
+  "@keyframes fade{from{opacity:0}}" +
+  "@keyframes grow{from{transform:scaleX(0)}}" +
+  "@media (prefers-reduced-motion:reduce){*{animation:none!important}}" +
+  "</style>";
+
+// box-shadow as SVG filters. blur radius r -> stdDeviation r/2.
+function outer(dx, dy, blur, c, a, out) {
+  return (
+    `<feGaussianBlur in="SourceAlpha" stdDeviation="${blur / 2}"/>` +
+    `<feOffset dx="${dx}" dy="${dy}" result="${out}o"/>` +
+    `<feFlood flood-color="${c}" flood-opacity="${a}"/>` +
+    `<feComposite in2="${out}o" operator="in" result="${out}"/>`
+  );
+}
+function inset(dx, dy, blur, c, a, out) {
+  return (
+    `<feComponentTransfer in="SourceAlpha" result="${out}i">` +
+    '<feFuncA type="table" tableValues="1 0"/></feComponentTransfer>' +
+    `<feGaussianBlur in="${out}i" stdDeviation="${blur / 2}"/>` +
+    `<feOffset dx="${dx}" dy="${dy}" result="${out}o"/>` +
+    `<feFlood flood-color="${c}" flood-opacity="${a}"/>` +
+    `<feComposite in2="${out}o" operator="in"/>` +
+    `<feComposite in2="SourceAlpha" operator="in" result="${out}"/>`
+  );
+}
+
+const DEFS =
+  "<defs>" +
+  // --shadow-main (dark): the shell, sunk into the page
+  '<filter id="main" x="0" y="0" width="100%" height="100%">' +
+  inset(5, 5, 10, SUNK, 0.93, "a") +
+  inset(-5, -5, 5, LIGHT, 0.88, "b") +
+  '<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="a"/><feMergeNode in="b"/></feMerge>' +
+  "</filter>" +
+  // --shadow-panel (dark): a card raised off a surface of its own colour
+  '<filter id="panel" x="-5%" y="-5%" width="110%" height="110%">' +
+  outer(-3, -3, 6, LIGHT, 0.65, "a") +
+  outer(3, 3, 6, DARK, 0.25, "b") +
+  inset(-3, -3, 6, DARK, 0.25, "c") +
+  inset(3, 3, 6, LIGHT, 1, "d") +
+  '<feMerge><feMergeNode in="a"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/>' +
+  '<feMergeNode in="c"/><feMergeNode in="d"/></feMerge>' +
+  "</filter>" +
+  `<linearGradient id="curve" x1="0" y1="0" x2="0" y2="1">` +
+  `<stop offset="0" stop-color="${ACCENT}" stop-opacity=".35"/>` +
+  `<stop offset="1" stop-color="${ACCENT}" stop-opacity="0"/>` +
+  "</linearGradient>" +
+  "</defs>";
+
+const n = (x) => Number(x) || 0;
+const f1 = (x) => (Math.round(x * 10) / 10).toString();
+
+const text = (x, y, cls, s, anchor) =>
+  `<text x="${f1(x)}" y="${f1(y)}" class="${cls}"` +
+  (anchor ? ` text-anchor="${anchor}"` : "") + `>${s}</text>`;
+
+// Flat box: the portfolio's tinted inner box (white/5 or accent/5).
+const box = (x, y, w, h, tint = "#ffffff") =>
+  `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${R_BOX}" ` +
+  `fill="${tint}" fill-opacity=".05"/>`;
+
+// A raised card with its heading; body() draws inside the padding.
+function card(x, y, w, h, title, sub, body) {
+  return (
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${R_CARD}" ` +
+    `fill="${SURFACE}" filter="url(#panel)"/>` +
+    text(x + IN, y + IN + 15, "h", escape(title)) +
+    (sub ? text(x + w - IN, y + IN + 14, "sub", escape(sub), "end") : "") +
+    `<g class="fade">${body(x + IN, y + IN + 32, w - 2 * IN, h - 2 * IN - 32)}</g>`
+  );
+}
+
+// Number tile: value over a caption, centred.
+function tile(x, y, w, h, value, caption, accent) {
+  return (
+    box(x, y, w, h, accent ? ACCENT : "#ffffff") +
+    text(x + w / 2, y + h / 2 + 4, accent ? "num" : "plain", value, "middle") +
+    text(x + w / 2, y + h / 2 + 22, "cap", escape(caption), "middle")
+  );
+}
+
+function statsBody(d) {
+  const prs = n(d.prs), merged = n(d.merged), open = n(d.open);
+  const rate = Math.round((100 * merged) / Math.max(prs - open, 1));
+  return (x, y, w, h) => {
+    const g = 10, th = (h - g) / 2;
+    const w4 = (w - 3 * g) / 4, w3 = (w - 2 * g) / 3;
+    const top = [[prs, "authored"], [merged, "merged"], [open, "open"], [`${rate}%`, "merge rate"]];
+    const priv = n(d.private) ? `repos · ${n(d.private)} private` : "repos";
+    const bottom = [[n(d.repos), priv], [n(d.stars), "stars"], [n(d.followers), "followers"]];
+    return (
+      top.map(([v, c], i) => tile(x + i * (w4 + g), y, w4, th, v, c, true)).join("") +
+      bottom.map(([v, c], i) => tile(x + i * (w3 + g), y + th + g, w3, th, v, c, false)).join("")
+    );
+  };
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// "2026-12-14" -> "Dec 14" (or "Dec 14, 2025" with the year)
+function day(key, withYear) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key || "");
+  if (!m) return "";
+  const s = `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}`;
+  return withYear ? `${s}, ${m[1]}` : s;
+}
+const days = (k) => `${k} ${k === 1 ? "day" : "days"}`;
+
+function streakBody(s) {
+  return (x, y, w, h) => {
+    const cur = n(s.current);
+    const note = cur
+      ? `since ${day(s.currentStart, true)}`
+      : s.lastDay ? `last commit ${day(s.lastDay, true)}` : "no commits yet";
+    const g = 10, bh = 62, bw = (w - g) / 2, by = y + h - bh;
+    const range = s.longestStart
+      ? s.longestStart === s.longestEnd
+        ? day(s.longestStart, true)
+        : `${day(s.longestStart)} – ${day(s.longestEnd, true)}`
+      : "—";
+    const since = s.firstDay ? `since ${s.firstDay.slice(0, 4)}` : "—";
+    // Last 14 days as two weeks of squares, right-aligned, today last
+    const sq = 16, sg = 6, gw = 7 * sq + 6 * sg, gx = x + w - gw;
+    const recent = Array.isArray(s.recent) ? s.recent.slice(-14) : [];
+    const cells = recent.map((on, i) =>
+      `<rect x="${f1(gx + (i % 7) * (sq + sg))}" y="${f1(y + 8 + Math.floor(i / 7) * (sq + sg))}" ` +
+      `width="${sq}" height="${sq}" rx="4" fill="${on ? ACCENT : "#ffffff"}" ` +
+      `fill-opacity="${on ? 1 : 0.05}"/>`).join("");
+    return (
+      cells +
+      (recent.length ? text(x + w, y + 74, "cap", "last 14 days", "end") : "") +
+      text(x, y + 50, "huge", String(cur)) +
+      text(x + 4, y + 74, "lbl", `${cur === 1 ? "day" : "days"} in a row · ${escape(note)}`) +
+      box(x, by, bw, bh) +
+      text(x + 14, by + 26, "plain", escape(days(n(s.longest)))) +
+      text(x + 14, by + 46, "cap", `longest · ${escape(range)}`) +
+      box(x + bw + g, by, bw, bh) +
+      text(x + bw + g + 14, by + 26, "plain", escape(days(n(s.days)))) +
+      text(x + bw + g + 14, by + 46, "cap", `with commits · ${escape(since)}`)
+    );
+  };
+}
+
+function languagesBody(langs) {
+  const ranked = Object.entries(langs || {}).sort((a, b) => n(b[1][0]) - n(a[1][0]));
+  const total = ranked.reduce((s, [, [size]]) => s + n(size), 0) || 1;
+  const top = ranked.slice(0, TOP_LANGS).map(([name, [size, c]]) => [name, n(size) / total, colour(c)]);
+  const rest = 1 - top.reduce((s, [, f]) => s + f, 0);
+  if (ranked.length > TOP_LANGS && rest >= 0.0005) top.push(["Other", rest, OTHER]);
+  return (x, y, w, h) => {
+    const out = [
+      `<clipPath id="lang"><rect x="${x}" y="${y}" width="${w}" height="10" rx="5"/></clipPath>`,
+      `<rect x="${x}" y="${y}" width="${w}" height="10" rx="5" fill="#ffffff" fill-opacity=".05"/>`,
+      '<g clip-path="url(#lang)"><g class="grow">',
+    ];
+    let bx = x;
+    for (const [, frac, c] of top) {
+      const bw = w * frac;
+      if (bw > 0) out.push(`<rect x="${f1(bx)}" y="${y}" width="${f1(bw)}" height="10" fill="${c}"/>`);
+      bx += bw;
+    }
+    out.push("</g></g>");
+    const colGap = 16, colW = (w - colGap) / 2, rows = 4, rowH = (h - 26) / rows;
+    top.forEach(([name, frac, c], i) => {
+      const col = Math.floor(i / rows), row = i % rows;
+      const lx = x + col * (colW + colGap);
+      const ly = y + 26 + row * rowH + rowH / 2 + 4;
+      out.push(
+        `<circle cx="${f1(lx + 5)}" cy="${f1(ly - 4)}" r="5" fill="${c}"/>` +
+          text(lx + 18, ly, "lbl", escape(name)) +
+          text(lx + colW, ly, "pct", `${(100 * frac).toFixed(1)}%`, "end")
+      );
+    });
+    return out.join("");
+  };
+}
+
+// Smooth curve through the points (Catmull-Rom as cubic Béziers), with the
+// control points held inside the plot so it never dips below the baseline.
+function smooth(pts, top, bottom) {
+  const clamp = (v) => Math.min(Math.max(v, top), bottom);
+  let d = `M${f1(pts[0][0])},${f1(pts[0][1])}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1];
+    const p3 = pts[Math.min(i + 2, pts.length - 1)];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, clamp(p1[1] + (p2[1] - p0[1]) / 6)];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, clamp(p2[1] - (p3[1] - p1[1]) / 6)];
+    d += `C${f1(c1[0])},${f1(c1[1])} ${f1(c2[0])},${f1(c2[1])} ${f1(p2[0])},${f1(p2[1])}`;
+  }
+  return d;
+}
+
+function hoursBody(hours) {
+  const hrs = Array.from({ length: 24 }, (_, i) => n((hours || [])[i]));
+  const max = Math.max(...hrs, 1);
+  return (x, y, w, h) => {
+    const px = x + 14, pw = w - 28, pt = y + 14, pb = y + h - 30;
+    // 25 points: midnight closes the day, so the curve wraps cleanly
+    const pts = [...hrs, hrs[0]].map((v, i) => [px + (pw * i) / 24, pb - ((pb - pt) * v) / max]);
+    const line = smooth(pts, pt, pb);
+    const out = [box(x, y, w, h)];
+    for (const hr of [6, 12, 18]) {
+      const gx = f1(px + (pw * hr) / 24);
+      out.push(
+        `<line x1="${gx}" x2="${gx}" y1="${pt}" y2="${pb}" stroke="#ffffff" ` +
+          'stroke-opacity=".08" stroke-dasharray="2 3"/>'
+      );
+    }
+    out.push(
+      `<path d="${line}L${f1(px + pw)},${pb}L${px},${pb}Z" fill="url(#curve)"/>`,
+      `<path d="${line}" fill="none" stroke="${ACCENT}" stroke-width="2" stroke-linejoin="round"/>`,
+      `<line x1="${px}" x2="${f1(px + pw)}" y1="${pb}" y2="${pb}" stroke="#ffffff" stroke-opacity=".12"/>`
+    );
+    if (hrs.some((v) => v)) {
+      const peak = hrs.indexOf(Math.max(...hrs));
+      out.push(`<circle cx="${f1(pts[peak][0])}" cy="${f1(pts[peak][1])}" r="4" fill="${ACCENT}"/>`);
+    }
+    for (const hr of [0, 6, 12, 18, 24]) {
+      out.push(text(px + (pw * hr) / 24, pb + 18, "axis", String(hr).padStart(2, "0"), "middle"));
+    }
+    return out.join("");
+  };
+}
+
+// d: { stats, langs, rhythm: { hours, streak } }
+export function dashboardSvg(d) {
+  const stats = d.stats || {}, rhythm = d.rhythm || {}, streak = rhythm.streak || {};
+  const hrs = (rhythm.hours || []).map(n);
+  const peak = hrs.some((v) => v) ? hrs.indexOf(Math.max(...hrs)) : null;
+  const cw = (W - 2 * PAD - GAP) / 2;
+  const top = PAD + 44;
+  const ch = (H - top - PAD - GAP) / 2;
+  const x2 = PAD + cw + GAP, y2 = top + ch + GAP;
+  const commits = n(streak.commits);
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" ` +
+    `viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="t">` +
+    `<title id="t">${USER} — GitHub dashboard</title>${STYLE}${DEFS}` +
+    `<rect width="${W}" height="${H}" rx="${R_SHELL}" fill="${SURFACE}" filter="url(#main)"/>` +
+    text(PAD + 4, PAD + 22, "name", USER) +
+    text(W - PAD - 4, PAD + 21, "tag", "GitHub · private work counted", "end") +
+    card(PAD, top, cw, ch, "Pull requests", "authored", statsBody(stats)) +
+    card(x2, top, cw, ch, "Commit streak", "own code", streakBody(streak)) +
+    card(PAD, y2, cw, ch, "Languages", "by code size", languagesBody(d.langs)) +
+    card(x2, y2, cw, ch, "Commits by hour",
+      peak === null ? "Central time"
+        : `${commits} commits · peak ${String(peak).padStart(2, "0")}:00 Central`,
+      hoursBody(hrs)) +
+    "</svg>\n"
+  );
+}
+
+// In place of the dashboard when the data can't be fetched: same size and
+// shell, so the README layout holds. Never carries upstream text.
+export function dashboardErrorSvg() {
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" ` +
+    `viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="t">` +
+    `<title id="t">${USER} — GitHub dashboard</title>${STYLE}${DEFS}` +
+    `<rect width="${W}" height="${H}" rx="${R_SHELL}" fill="${SURFACE}" filter="url(#main)"/>` +
+    text(PAD + 4, PAD + 22, "name", USER) +
+    text(W / 2, H / 2, "lbl", "Numbers unavailable right now; retrying within minutes.", "middle") +
+    "</svg>\n"
+  );
+}

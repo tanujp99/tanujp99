@@ -1,16 +1,27 @@
 # Profile cards
 
-The two cards on the profile README are drawn by this folder, served by Vercel
+The cards on the profile README are drawn by this folder, served by Vercel
 from this repo. No dependencies, no build step.
 
 | URL | Card |
 | --- | --- |
 | `/api/stats` | at a glance: pull requests, repositories, stars, followers |
 | `/api/top-langs` | most used languages by code size |
+| `/api/dashboard` | one fixed 800×600 (4:3) panel: pull requests, commit streak, languages, commits by hour |
 
 Numbers are asked as the token's owner (the GraphQL `viewer`), so private
 repositories and private pull requests count. Private repositories are counted,
 never named. Forks are left out of repositories, stars and languages.
+
+The dashboard's streak and hour curve come from authored commits on each
+repository's default branch: owned non-fork repositories (private included)
+and other people's repositories committed to, found through yearly
+contribution summaries. Days and hours are read on Central time
+(`America/Chicago`). Repositories whose commits are machine-made are left out
+of both (they still count as repositories): `gitgetstreak` (a daily job that
+keeps the graph green) and `exocortex` (Matilda's automatic saves). The list
+is `NOT_OWN_CODE` in `_lib/github.js`. Its colours are tanujp.com's dark
+theme and accent; a sample is in `samples/dashboard.svg`.
 
 Responses are cached for an hour (`s-maxage=3600`, stale for up to a day while
 refreshing). If GitHub can't be reached, the card shows a short notice and is

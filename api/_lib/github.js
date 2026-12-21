@@ -74,14 +74,21 @@ async function viewerRepos() {
   return { viewer, own: repos.filter((r) => !r.isFork) };
 }
 
-export async function statsData() {
-  const { viewer, own } = await viewerRepos();
+async function prCounts() {
   const base = `author:${USER} is:pr`;
-  const prs = await graphql(PR_QUERY, {
+  return graphql(PR_QUERY, {
     all: base,
     merged: `${base} is:merged`,
     open: `${base} is:open`,
   });
+}
+
+export async function statsData() {
+  const { viewer, own } = await viewerRepos();
+  return summarise(viewer, own, await prCounts());
+}
+
+function summarise(viewer, own, prs) {
   return {
     prs: prs.all.issueCount,
     merged: prs.merged.issueCount,
@@ -96,6 +103,10 @@ export async function statsData() {
 // { name: [bytes, colour] } across owned, non-fork repositories.
 export async function languagesData() {
   const { own } = await viewerRepos();
+  return languageTotals(own);
+}
+
+function languageTotals(own) {
   const langs = {};
   for (const repo of own) {
     for (const edge of repo.languages.edges) {
@@ -105,4 +116,150 @@ export async function languagesData() {
     }
   }
   return langs;
+}
+
+// ---- Dashboard ----------------------------------------------------------
+//
+// The dashboard adds the commit rhythm (streak and by-hour curve), read from
+// the authored commits on each repository's default branch: owned non-fork
+// repositories, private included, plus other people's repositories the
+// viewer has committed to (found through yearly contribution summaries).
+
+// Commits here are machine-made, not hand-written code, so they stay out of
+// the streak and the hour curve (they still count as repositories).
+//   gitgetstreak: a scheduled job that commits daily to keep the graph green
+//   exocortex: Matilda's automatic saves, authored under tanujp99
+export const NOT_OWN_CODE = new Set(["tanujp99/gitgetstreak", "tanujp99/exocortex"]);
+
+const HISTORY_PAGES = 10; // up to 1000 authored commits per repository
+
+const ME_QUERY = `query { viewer { id login createdAt } }`;
+
+const HISTORY = `
+history(first: 100, after: $after, author: {id: $id}) {
+  pageInfo { hasNextPage endCursor }
+  nodes { oid authoredDate }
+}`;
+
+const DASH_REPO_QUERY = `
+query($cursor: String, $id: ID!, $after: String) {
+  viewer {
+    followers { totalCount }
+    repositories(first: 100, after: $cursor, ownerAffiliations: OWNER) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        nameWithOwner
+        isPrivate
+        isFork
+        stargazerCount
+        languages(first: 30, orderBy: {field: SIZE, direction: DESC}) {
+          edges { size node { name color } }
+        }
+        defaultBranchRef { target { ... on Commit { ${HISTORY} } } }
+      }
+    }
+  }
+}`;
+
+const REPO_HISTORY_QUERY = `
+query($owner: String!, $name: String!, $id: ID!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    defaultBranchRef { target { ... on Commit { ${HISTORY} } } }
+  }
+}`;
+
+// One contribution summary per calendar year since the account was made
+// (GitHub caps each window at a year). Years are integers, so the query
+// text carries nothing from outside.
+function contributedQuery(fromYear, toYear) {
+  const years = [];
+  for (let y = fromYear; y <= toYear; y++) {
+    years.push(
+      `y${y}: contributionsCollection(from: "${y}-01-01T00:00:00Z", ` +
+        `to: "${y}-12-31T23:59:59Z") { commitContributionsByRepository(maxRepositories: 100) ` +
+        `{ repository { nameWithOwner isFork } } }`
+    );
+  }
+  return `query { viewer { ${years.join(" ")} } }`;
+}
+
+const historyOf = (repo) => repo && repo.defaultBranchRef && repo.defaultBranchRef.target &&
+  repo.defaultBranchRef.target.history;
+
+// Remaining pages of one repository's authored commits, into `commits`.
+async function moreHistory(nameWithOwner, id, after, commits) {
+  const [owner, name] = nameWithOwner.split("/");
+  for (let page = 0; page < HISTORY_PAGES; page++) {
+    const data = await graphql(REPO_HISTORY_QUERY, { owner, name, id, after });
+    const h = historyOf(data.repository);
+    if (!h) return;
+    for (const c of h.nodes) commits.set(c.oid, c.authoredDate);
+    if (!h.pageInfo.hasNextPage) return;
+    after = h.pageInfo.endCursor;
+  }
+}
+
+export async function dashboardData() {
+  const me = (await graphql(ME_QUERY, {})).viewer;
+  if (me.login.toLowerCase() !== USER.toLowerCase()) {
+    throw new CardError("GH_TOKEN belongs to another account");
+  }
+  const id = me.id;
+  const firstYear = Number(String(me.createdAt).slice(0, 4)) || new Date().getUTCFullYear();
+  const thisYear = new Date().getUTCFullYear();
+
+  // Owned repositories with their first page of authored commits
+  const repos = [];
+  let viewer;
+  const pages = (async () => {
+    let cursor = null;
+    for (let page = 0; page < 20; page++) {
+      viewer = (await graphql(DASH_REPO_QUERY, { cursor, id, after: null })).viewer;
+      repos.push(...viewer.repositories.nodes);
+      if (!viewer.repositories.pageInfo.hasNextPage) break;
+      cursor = viewer.repositories.pageInfo.endCursor;
+    }
+  })();
+  const [, prs, contributed] = await Promise.all([
+    pages,
+    prCounts(),
+    graphql(contributedQuery(Math.min(firstYear, thisYear), thisYear), {}),
+  ]);
+
+  const own = repos.filter((r) => !r.isFork);
+  const owned = new Set(repos.map((r) => r.nameWithOwner.toLowerCase()));
+  const counts = (name) => !NOT_OWN_CODE.has(name.toLowerCase());
+
+  const commits = new Map(); // oid -> authoredDate; an oid counts once
+  const todo = [];
+  for (const r of own) {
+    const h = historyOf(r);
+    if (!h || !counts(r.nameWithOwner)) continue;
+    for (const c of h.nodes) commits.set(c.oid, c.authoredDate);
+    if (h.pageInfo.hasNextPage) todo.push([r.nameWithOwner, h.pageInfo.endCursor]);
+  }
+  const others = new Set();
+  for (const year of Object.values(contributed.viewer || {})) {
+    for (const { repository: r } of year.commitContributionsByRepository || []) {
+      const key = r.nameWithOwner.toLowerCase();
+      if (!r.isFork && !owned.has(key) && counts(key)) others.add(r.nameWithOwner);
+    }
+  }
+  for (const name of others) todo.push([name, null]);
+
+  // A repository that can't be read (gone, or access withdrawn) is skipped,
+  // not fatal: the rest of the card still stands.
+  await Promise.all(todo.map(async ([name, after]) => {
+    try {
+      await moreHistory(name, id, after, commits);
+    } catch (err) {
+      console.error(`dashboard: history skipped for one repository: ${err && err.message}`);
+    }
+  }));
+
+  return {
+    stats: summarise(viewer, own, prs),
+    langs: languageTotals(own),
+    commitDates: [...commits.values()],
+  };
 }
