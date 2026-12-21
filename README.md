@@ -12,7 +12,7 @@
 <br>
 
 <p align="center">
-  <a href="https://github.com/tanujp99"><img width="47%" src="https://github-readme-stats.vercel.app/api?username=tanujp99&show_icons=true&bg_color=263238&title_color=80cbc4&text_color=b0bec5&icon_color=ffab91&border_color=37474f" alt="Tanuj's GitHub stats"></a>&nbsp;&nbsp;&nbsp;<a href="https://github.com/tanujp99?tab=repositories"><img width="47%" src="https://github-readme-stats.vercel.app/api/top-langs/?username=tanujp99&layout=compact&bg_color=263238&title_color=80cbc4&text_color=b0bec5&icon_color=ffab91&border_color=37474f" alt="Tanuj's top languages"></a>
+  <a href="https://github.com/tanujp99"><img width="47%" src="https://github-readme-stats.vercel.app/api?username=tanujp99&show_icons=true&hide=issues&bg_color=263238&title_color=80cbc4&text_color=b0bec5&icon_color=ffab91&border_color=37474f" alt="Tanuj's GitHub stats"></a>&nbsp;&nbsp;&nbsp;<a href="https://github.com/tanujp99?tab=repositories"><img width="47%" src="https://github-readme-stats.vercel.app/api/top-langs/?username=tanujp99&layout=compact&card_width=467&bg_color=263238&title_color=80cbc4&text_color=b0bec5&icon_color=ffab91&border_color=37474f" alt="Tanuj's top languages"></a>
 </p>
 
 <br>
