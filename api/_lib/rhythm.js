@@ -19,18 +19,22 @@ function parts(date, tz) {
 const toNum = (key) => Date.parse(`${key}T00:00:00Z`) / DAY_MS;
 const toKey = (num) => new Date(num * DAY_MS).toISOString().slice(0, 10);
 
-// dates: ISO timestamps (one per commit). now: the moment "today" is read at.
-export function commitRhythm(dates, now = new Date(), tz = TZ) {
+// dates: ISO timestamps (one per commit), for the streak and totals.
+// hourDates: the ones the hour curve counts (defaults to all of them).
+// now: the moment "today" is read at.
+export function commitRhythm(dates, now = new Date(), tz = TZ, hourDates = dates) {
   const hours = new Array(24).fill(0);
   const days = new Set();
   let commits = 0;
   for (const d of dates) {
     const t = new Date(d);
     if (isNaN(t)) continue;
-    const { day, hour } = parts(t, tz);
-    hours[hour]++;
-    days.add(toNum(day));
+    days.add(toNum(parts(t, tz).day));
     commits++;
+  }
+  for (const d of hourDates) {
+    const t = new Date(d);
+    if (!isNaN(t)) hours[parts(t, tz).hour]++;
   }
 
   const sorted = [...days].sort((a, b) => a - b);

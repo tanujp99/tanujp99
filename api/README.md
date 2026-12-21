@@ -19,7 +19,9 @@ and other people's repositories committed to, found through yearly
 contribution summaries. Days and hours are read on Central time
 (`America/Chicago`). Every source counts, the machine-made ones included
 (`gitgetstreak`'s daily job and `exocortex`'s automatic saves); to leave a
-repository out of both, add it to `NOT_OWN_CODE` in `_lib/github.js`. Its colours are tanujp.com's dark
+repository out of both, add it to `NOT_OWN_CODE` in `_lib/github.js`. The
+hour curve alone leaves out `gitgetstreak` (its job commits at midnight);
+that list is `NOT_IN_HOURS`. Its colours are tanujp.com's dark
 theme and accent; a sample is in `samples/dashboard.svg`.
 
 Responses are cached for an hour (`s-maxage=3600`, stale for up to a day while

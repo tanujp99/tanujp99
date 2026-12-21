@@ -130,6 +130,11 @@ function languageTotals(own) {
 // sources (gitgetstreak's daily job, exocortex's automatic saves) count too.
 export const NOT_OWN_CODE = new Set([]);
 
+// Repositories left out of the hour curve only: they still count in the
+// streak and the totals. gitgetstreak's daily job commits at midnight, which
+// would otherwise be the curve's peak.
+export const NOT_IN_HOURS = new Set(["tanujp99/gitgetstreak"]);
+
 const HISTORY_PAGES = 10; // up to 1000 authored commits per repository
 
 const ME_QUERY = `query { viewer { id login createdAt } }`;
@@ -186,13 +191,16 @@ const historyOf = (repo) => repo && repo.defaultBranchRef && repo.defaultBranchR
   repo.defaultBranchRef.target.history;
 
 // Remaining pages of one repository's authored commits, into `commits`.
-async function moreHistory(nameWithOwner, id, after, commits) {
+async function moreHistory(nameWithOwner, id, after, commits, skipHours) {
   const [owner, name] = nameWithOwner.split("/");
   for (let page = 0; page < HISTORY_PAGES; page++) {
     const data = await graphql(REPO_HISTORY_QUERY, { owner, name, id, after });
     const h = historyOf(data.repository);
     if (!h) return;
-    for (const c of h.nodes) commits.set(c.oid, c.authoredDate);
+    for (const c of h.nodes) {
+      commits.set(c.oid, c.authoredDate);
+      if (skipHours) skipHours.add(c.oid);
+    }
     if (!h.pageInfo.hasNextPage) return;
     after = h.pageInfo.endCursor;
   }
@@ -229,12 +237,18 @@ export async function dashboardData() {
   const owned = new Set(repos.map((r) => r.nameWithOwner.toLowerCase()));
   const counts = (name) => !NOT_OWN_CODE.has(name.toLowerCase());
 
+  const inHours = (name) => !NOT_IN_HOURS.has(name.toLowerCase());
+
   const commits = new Map(); // oid -> authoredDate; an oid counts once
+  const noHours = new Set(); // oids from NOT_IN_HOURS repositories
   const todo = [];
   for (const r of own) {
     const h = historyOf(r);
     if (!h || !counts(r.nameWithOwner)) continue;
-    for (const c of h.nodes) commits.set(c.oid, c.authoredDate);
+    for (const c of h.nodes) {
+      commits.set(c.oid, c.authoredDate);
+      if (!inHours(r.nameWithOwner)) noHours.add(c.oid);
+    }
     if (h.pageInfo.hasNextPage) todo.push([r.nameWithOwner, h.pageInfo.endCursor]);
   }
   const others = new Set();
@@ -250,7 +264,7 @@ export async function dashboardData() {
   // not fatal: the rest of the card still stands.
   await Promise.all(todo.map(async ([name, after]) => {
     try {
-      await moreHistory(name, id, after, commits);
+      await moreHistory(name, id, after, commits, inHours(name) ? null : noHours);
     } catch (err) {
       console.error(`dashboard: history skipped for one repository: ${err && err.message}`);
     }
@@ -260,5 +274,6 @@ export async function dashboardData() {
     stats: summarise(viewer, own, prs),
     langs: languageTotals(own),
     commitDates: [...commits.values()],
+    hourDates: [...commits].filter(([oid]) => !noHours.has(oid)).map(([, d]) => d),
   };
 }
