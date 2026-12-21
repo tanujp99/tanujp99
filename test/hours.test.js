@@ -92,6 +92,9 @@ test("hours: the panel's curve peaks where the hand-written commits are", async 
   const res = { headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(b) { this.body = b; } };
   await dashboard({ method: "GET", query: {}, headers: {} }, res);
   assert.match(res.body, /peak 14:00 Central/);
+  // The subtitle counts the curve's own commits (app 2, exocortex 1), not
+  // the streak's 6
+  assert.match(res.body, />3 commits · peak 14:00 Central</);
 });
 
 test("rhythm: hourDates defaults to every date", () => {

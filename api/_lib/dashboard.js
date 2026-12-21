@@ -352,7 +352,8 @@ export function dashboardSvg(d) {
   const top = PAD + 44;
   const ch = (H - top - PAD - GAP) / 2;
   const x2 = PAD + cw + GAP, y2 = top + ch + GAP;
-  const commits = n(streak.commits);
+  // The subtitle counts what the curve counts (gitgetstreak is off the curve)
+  const commits = hrs.reduce((a, b) => a + b, 0);
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" ` +
     `viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="t">` +

@@ -161,8 +161,9 @@ test("dashboard: one fixed 4:3 SVG with stats, streak, languages and hours", asy
 
   // Commits: app (3, one oid seen twice), secret (1), other/lib (1),
   // gitgetstreak (2, Jan 13 and 14 local), exocortex (1, Jan 12).
-  // The fork and the unreadable repository add nothing.
-  assert.ok(t.includes("8 commits · peak"), t);
+  // The fork and the unreadable repository add nothing. The hour card's
+  // subtitle counts the curve's commits, so gitgetstreak's two are out.
+  assert.ok(t.includes("6 commits · peak"), t);
   assert.ok(!t.includes("longest"), t); // the longest streak is cut from the panel
   assert.ok(t.includes("6 days|days with commits|since 2025"), t);
   // Busiest day: Jan 10 local (a1, a2) and Jan 12 local (a3, e1) tie at two;
