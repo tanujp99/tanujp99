@@ -2,11 +2,10 @@
 // requests, the commit streak, languages and the by-hour commit curve.
 // Pure functions: data in, string out.
 //
-// Theme: tanujp.com's dark theme, with its accent. The panel is the
-// portfolio's shell (card colour, sunk with its inset shadow); the four cards
-// are raised with the portfolio's panel shadow, and they share the shell's
-// colour, which is what lets that shadow read. Everything inside a card is
-// flat: tinted boxes, no shadow.
+// Theme: tanujp.com's dark theme, with its accent. The panel has no backdrop:
+// it is transparent, and the four cards are defined only by the portfolio's
+// panel shadow (card colour, raised). Everything inside a card is flat:
+// tinted boxes, no shadow.
 
 import { USER, escape, colour, prBar, PR_BAR_H } from "./svg.js";
 
@@ -21,7 +20,6 @@ const ACCENT = "#ca5074"; // tanuj's profile accent
 const OTHER = "#5f6478"; // --button-bg, for "Other" languages
 const LIGHT = "#454a62"; // shadow highlight
 const DARK = "#0f121b"; // shadow
-const SUNK = "#1a1d28"; // shell's inset shadow
 // The PR bar in the dashboard's own palette: merged is the full accent, open
 // the accent lifted 40% toward the foreground, closed-unmerged the muted
 // button grey. The track is white/5 on the surface (as the other tracks),
@@ -31,7 +29,6 @@ const PR_BAR = { merged: ACCENT, open: "#dd94ab", closed: OTHER, track: "#444a5c
 const PAD = 24; // shell padding
 const GAP = 20; // between cards
 const IN = 20; // card padding
-const R_SHELL = 28; // rounded-shell 1.75rem
 const R_CARD = 16; // rounded-card 1rem
 const R_BOX = 12; // rounded-box 0.75rem
 const TOP_LANGS = 7;
@@ -91,12 +88,6 @@ function inset(dx, dy, blur, c, a, out) {
 
 const DEFS =
   "<defs>" +
-  // --shadow-main (dark): the shell, sunk into the page
-  '<filter id="main" x="0" y="0" width="100%" height="100%">' +
-  inset(5, 5, 10, SUNK, 0.93, "a") +
-  inset(-5, -5, 5, LIGHT, 0.88, "b") +
-  '<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="a"/><feMergeNode in="b"/></feMerge>' +
-  "</filter>" +
   // --shadow-panel (dark): a card raised off a surface of its own colour
   '<filter id="panel" x="-5%" y="-5%" width="110%" height="110%">' +
   outer(-3, -3, 6, LIGHT, 0.65, "a") +
@@ -223,12 +214,10 @@ function streakBody(s) {
     const note = cur
       ? `since ${day(s.currentStart, true)}`
       : s.lastDay ? `last commit ${day(s.lastDay, true)}` : "no commits yet";
-    // Two boxes, three lines each (value / what / when). Every line is
+    // One box, full width, three lines (value / what / when). Every line is
     // shrunk to the box's inner width; the box clips as a backstop.
-    const g = 10, bh = 78, bw = (w - g) / 2, by = y + h - bh, ip = 14;
+    const bh = 78, bw = w, by = y + h - bh, ip = 14;
     const since = s.firstDay ? `since ${s.firstDay.slice(0, 4)}` : "—";
-    const most = n(s.busiest);
-    const busiest = `${most} ${most === 1 ? "commit" : "commits"}`;
     const small = (bx, id, value, what, when) => {
       const iw = bw - 2 * ip;
       const line = (dy, cls, str) => text(bx + ip, by + dy, cls, escape(str), null, fit(str, cls, iw));
@@ -260,9 +249,8 @@ function streakBody(s) {
       (recent.length ? text(x + w, y + 74, "cap", last, "end") : "") +
       text(x, y + 50, "huge", big, null, fit(big, "huge", recent.length ? gx - 12 - x : w)) +
       text(x + 4, y + 74, "lbl", escape(under), null, fit(under, "lbl", w - 4 - lastW)) +
-      // The busiest day sits where the longest streak was
-      small(x, "sk1", busiest, "busiest day", day(s.busiestDay, true) || "—") +
-      small(x + bw + g, "sk2", days(n(s.days)), "days with commits", since)
+      // Busiest day and longest streak are cut; days with commits takes the row
+      small(x, "sk", days(n(s.days)), "days with commits", since)
     );
   };
 }
@@ -367,7 +355,6 @@ export function dashboardSvg(d) {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" ` +
     `viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="t">` +
     `<title id="t">${USER} — GitHub dashboard</title>${STYLE}${DEFS}` +
-    `<rect width="${W}" height="${H}" rx="${R_SHELL}" fill="${SURFACE}" filter="url(#main)"/>` +
     text(PAD + 4, PAD + 22, "name", USER) +
     text(W - PAD - 4, PAD + 21, "tag", "GitHub", "end") +
     card(PAD, top, cw, ch, "Pull requests", `${mergeRate(stats)}% merge rate`, statsBody(stats)) +
@@ -388,7 +375,6 @@ export function dashboardErrorSvg() {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" ` +
     `viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="t">` +
     `<title id="t">${USER} — GitHub dashboard</title>${STYLE}${DEFS}` +
-    `<rect width="${W}" height="${H}" rx="${R_SHELL}" fill="${SURFACE}" filter="url(#main)"/>` +
     text(PAD + 4, PAD + 22, "name", USER) +
     text(W / 2, H / 2, "lbl", "Numbers unavailable right now; retrying within minutes.", "middle") +
     "</svg>\n"

@@ -166,9 +166,8 @@ test("dashboard: one fixed 5:4 SVG with stats, streak, languages and hours", asy
   assert.ok(t.includes("6 commits · peak"), t);
   assert.ok(!t.includes("longest"), t); // the longest streak is cut from the panel
   assert.ok(t.includes("6 days|days with commits|since 2025"), t);
-  // Busiest day: Jan 10 local (a1, a2) and Jan 12 local (a3, e1) tie at two;
-  // the tie goes to the later day
-  assert.ok(t.includes("2 commits|busiest day|Jan 12, 2025|6 days"), t);
+  // The busiest day is computed (see rhythm tests) but no longer drawn
+  assert.ok(!/busiest/.test(t), t);
 
   // Languages: forks and gitgetstreak's YAML share the bytes they own
   assert.ok(t.includes("TypeScript|74.9%"), t); // 6000 / 8010
@@ -204,11 +203,19 @@ test("dashboard: the PR numbers shrink together, only when the widest won't fit"
   assert.ok(big[0] < 24 && big.every((v) => v === big[0]), String(big));
 });
 
-test("dashboard: shadows only on the shell and the cards, which share its colour", () => {
+test("dashboard: no backdrop; only the four cards carry a shadow", () => {
+  for (const svg of [dashboardSvg({ stats: {}, langs: {}, rhythm: commitRhythm([]) }), dashboardErrorSvg()]) {
+    // The panel is transparent: no full-size rect, no shell shadow
+    assert.ok(!svg.includes(`<rect width="${W}" height="${H}"`), "no full-size backdrop rect");
+    assert.doesNotMatch(svg, /id="main"|url\(#main\)/);
+  }
   const svg = dashboardSvg({ stats: {}, langs: {}, rhythm: commitRhythm([]) });
   const shadowed = [...svg.matchAll(/<rect [^>]*filter="url\(#(\w+)\)"[^>]*>/g)];
-  assert.equal(shadowed.length, 5); // shell + four cards
-  for (const [rect] of shadowed) assert.match(rect, /fill="#3a3f53"/);
+  assert.equal(shadowed.length, 4); // the four cards
+  for (const [rect, id] of shadowed) {
+    assert.equal(id, "panel");
+    assert.match(rect, /fill="#3a3f53"/);
+  }
 });
 
 test("dashboard: streak day cells are flat accent fills; no gradient, no longest-streak box", () => {
@@ -224,7 +231,8 @@ test("dashboard: streak day cells are flat accent fills; no gradient, no longest
   assert.ok(cells.every((c) => /fill="(#ca5074|#ffffff)" fill-opacity="[\d.]+"/.test(c)));
   const t = textOf(svg);
   assert.ok(!/longest/.test(t), t);
-  assert.ok(t.includes("1 commit|busiest day|Dec 21, 2026|4 days|days with commits|since 2026"), t);
+  assert.ok(!/busiest/.test(t), t); // the busiest-day box is cut too
+  assert.ok(t.includes("days in a row · since Dec 19, 2026|4 days|days with commits|since 2026"), t);
 });
 
 test("dashboard: day cells shade by commits relative to the window's busiest day", () => {
@@ -378,11 +386,13 @@ test("dashboard: nothing in the streak card crosses its tile, at the longest val
     const { left, right, body, out } = streakTexts(svg);
     assert.ok(out.length >= 5, `${out.length} texts`);
     assert.ok(!out.some((t) => /longest/.test(t.s)), "longest streak is cut");
-    // The two boxes (busiest day, days with commits): every line inside its
-    // box, inside its padding
+    // One box (days with commits), the card's full inner width: every line
+    // inside it, inside its padding
     const boxes = [...body.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="78" rx="12" fill/g)]
       .map((m) => [Number(m[1]), Number(m[1]) + Number(m[2]), m.index]);
-    assert.equal(boxes.length, 2);
+    assert.equal(boxes.length, 1);
+    assert.ok(Math.abs(boxes[0][0] - left) < 0.05 && Math.abs(boxes[0][1] - right) < 0.05,
+      `box spans ${boxes[0][0]}..${boxes[0][1]}, card ${left}..${right}`);
     for (const t of out) {
       const ctx = `${t.cls} "${t.s}" ${t.x0.toFixed(1)}..${t.x1.toFixed(1)} (${JSON.stringify(streak)})`;
       assert.ok(t.x0 >= left - 0.05 && t.x1 <= right + 0.05, `outside the card: ${ctx}`);
@@ -398,7 +408,7 @@ test("dashboard: nothing in the streak card crosses its tile, at the longest val
     const big = out.find((t) => t.cls === "huge");
     if (sq.length) assert.ok(big.x1 + 8 <= Math.min(...sq), `big number into the squares: ${big.x1}`);
     // The boxes clip as a backstop
-    assert.equal((body.match(/<g clip-path="url\(#sk[12]\)">/g) || []).length, 2);
+    assert.equal((body.match(/<g clip-path="url\(#sk\)">/g) || []).length, 1);
   }
   // Ordinary values keep the design's sizes
   assert.ok(!/font-size:/.test(streakTexts(dashboardSvg({ rhythm: { streak: {
