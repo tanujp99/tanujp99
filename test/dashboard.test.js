@@ -217,7 +217,7 @@ test("dashboard: streak day cells carry the accent gradient; no longest-streak b
   const on = cells.filter((c) => c.includes('fill="url(#cell)"'));
   assert.equal(on.length, 4); // Dec 10, 19, 20, 21
   for (const c of on) assert.doesNotMatch(c, /fill-opacity/);
-  assert.ok(!cells.some((c) => c.includes('fill="#ff90e8"')), "no flat accent cell");
+  assert.ok(cells.every((c) => /fill="(url\(#cell\)|#ffffff)"/.test(c)), "no flat accent cell");
   const t = textOf(svg);
   assert.ok(!/longest/.test(t), t);
   assert.ok(t.includes("4 days|days with commits|since 2026"), t);
