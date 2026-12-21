@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import dashboard from "../api/dashboard.js";
 import { commitRhythm } from "../api/_lib/rhythm.js";
 import { dashboardSvg, dashboardErrorSvg, W, H } from "../api/_lib/dashboard.js";
+import { statsSvg } from "../api/_lib/svg.js";
 import { assertWellFormedSvg } from "./wellformed.js";
 
 const FAKE_TOKEN = "test-token-not-real";
@@ -186,6 +187,43 @@ test("dashboard: shadows only on the shell and the cards, which share its colour
   const shadowed = [...svg.matchAll(/<rect [^>]*filter="url\(#(\w+)\)"[^>]*>/g)];
   assert.equal(shadowed.length, 5); // shell + four cards
   for (const [rect] of shadowed) assert.match(rect, /fill="#3a3f53"/);
+});
+
+test("dashboard: the PR section carries the stats card's rounded stacked bar", () => {
+  const stats = { prs: 113, merged: 97, open: 7, repos: 35, private: 13, stars: 5, followers: 12 };
+  const svg = dashboardSvg({ stats, langs: {}, rhythm: commitRhythm([]) });
+  const card = statsSvg(stats);
+  const grab = (s) => /<clipPath id="prbar">.*?<\/g><\/g>/.exec(s)[0];
+  const dash = grab(svg), orig = grab(card);
+  const segs = (s) => [...s.matchAll(/<rect x="([\d.]+)" y="\d+" width="([\d.]+)" height="8" fill="([^"]+)"\/>/g)]
+    .map((m) => [Number(m[1]), Number(m[2]), m[3]]);
+  const track = (s) => /<rect x="(\d+)" y="(\d+)" width="(\d+)" height="8" rx="4" fill="#37474f"\/>/.exec(s)
+    .slice(1).map(Number);
+
+  // Same rounding, track, clip and colour order as the card: merged, open, closed
+  assert.equal(dash.replace(/(x|y|width)="[\d.]+"/g, ""), orig.replace(/(x|y|width)="[\d.]+"/g, ""));
+  assert.deepEqual(segs(dash).map((s) => s[2]), ["#ffab91", "#80cbc4", "#546e7a"]);
+
+  // Same proportions, scaled to the section's width
+  const [dx, dy, dw] = track(dash), [ox, , ow] = track(orig);
+  const share = (s, x0, w) => segs(s).map(([x, sw]) => [(x - x0) / w, sw / w]);
+  share(dash, dx, dw).forEach(([a, b], i) => {
+    const [c, e] = share(orig, ox, ow)[i];
+    assert.ok(Math.abs(a - c) < 0.001 && Math.abs(b - e) < 0.001, `segment ${i}`);
+  });
+  assert.ok(Math.abs(segs(dash).reduce((s, [, w]) => s + w, 0) - dw) < 0.2, "fills the track");
+
+  // Inside the Pull requests card's padding, between the two tile rows
+  const [, cx, cy, cw, ch] = /<rect x="(\d+)" y="(\d+)" width="([\d.]+)" height="([\d.]+)" rx="16"/
+    .exec(svg).map(Number);
+  assert.ok(dx >= cx + 20 && dx + dw <= cx + cw - 20, "within the card's width");
+  assert.ok(dy > cy && dy + 8 <= cy + ch - 20, "within the card's height");
+  const tiles = [...svg.slice(svg.indexOf("Pull requests"), svg.indexOf("Commit streak"))
+    .matchAll(/<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)" rx="12"/g)]
+    .map((m) => [Number(m[1]), Number(m[2])]);
+  assert.equal(tiles.length, 7);
+  for (const [ty, th] of tiles) assert.ok(ty + th <= dy || ty >= dy + 8, "no tile overlaps the bar");
+  for (const [ty, th] of tiles) assert.ok(ty + th <= cy + ch - 20, "tiles stay in the card");
 });
 
 test("dashboard: each language legend entry sits on its own soft tinted tile", () => {

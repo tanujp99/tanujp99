@@ -79,18 +79,18 @@ function card(title, subtitle, body) {
   return head + body + "</svg>\n";
 }
 
-// Rounded horizontal bar made of [fraction, colour] segments.
-function bar(y, height, parts, clipId) {
-  const width = W - 2 * PAD;
+// Rounded horizontal bar made of [fraction, colour] segments. x0 and width
+// default to the card's padded row; the dashboard passes its own.
+function bar(y, height, parts, clipId, x0 = PAD, width = W - 2 * PAD) {
   const r = height / 2;
   const out = [
-    `<clipPath id="${clipId}"><rect x="${PAD}" y="${y}" width="${width}" ` +
+    `<clipPath id="${clipId}"><rect x="${x0}" y="${y}" width="${width}" ` +
       `height="${height}" rx="${r}"/></clipPath>`,
-    `<rect x="${PAD}" y="${y}" width="${width}" height="${height}" ` +
+    `<rect x="${x0}" y="${y}" width="${width}" height="${height}" ` +
       `rx="${r}" fill="${TRACK}"/>`,
     `<g clip-path="url(#${clipId})"><g class="grow">`,
   ];
-  let x = PAD;
+  let x = x0;
   for (const [frac, c] of parts) {
     const w = width * frac;
     if (!(w > 0)) continue;
@@ -104,11 +104,24 @@ function bar(y, height, parts, clipId) {
   return out.join("");
 }
 
-// d: { prs, merged, open, repos, private, stars, followers }
-export function statsSvg(d) {
+// The pull-request bar: merged, open, then closed-unmerged, each as a share
+// of everything authored, 8px high and fully rounded. Shared by the stats
+// card and the dashboard so both draw it the same way.
+export const PR_BAR_H = 8;
+export function prBar(d, y, x0, width) {
   const prs = n(d.prs), merged = n(d.merged), open = n(d.open);
   const closed = Math.max(prs - merged - open, 0);
   const total = Math.max(prs, 1);
+  return bar(y, PR_BAR_H, [
+    [merged / total, ORANGE],
+    [open / total, TEAL],
+    [closed / total, SLATE],
+  ], "prbar", x0, width);
+}
+
+// d: { prs, merged, open, repos, private, stars, followers }
+export function statsSvg(d) {
+  const prs = n(d.prs), merged = n(d.merged), open = n(d.open);
   const rate = Math.round((100 * merged) / Math.max(prs - open, 1));
 
   // Three headline numbers, the colours keyed to the bar below
@@ -128,13 +141,7 @@ export function statsSvg(d) {
   });
   body.push("</g>");
 
-  body.push(
-    bar(130, 8, [
-      [merged / total, ORANGE],
-      [open / total, TEAL],
-      [closed / total, SLATE],
-    ], "prbar")
-  );
+  body.push(prBar(d, 130));
   body.push(
     `<text x="${PAD}" y="156" class="lbl">pull requests</text>` +
       `<text x="${W - PAD}" y="156" class="lbl" text-anchor="end">` +
