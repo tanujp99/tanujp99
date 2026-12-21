@@ -13,8 +13,7 @@
 
 
 <div align="center">
-  <img width=450 align="center" src="github-metrics.svg" />
-  <img width=450 align="center" src="github-languages.svg" />
+  <img width=450 align="center" src="github-metrics.svg" /><img width=14 src="spacer.svg" /><img width=450 align="center" src="github-languages.svg" />
 </div>
 
 
