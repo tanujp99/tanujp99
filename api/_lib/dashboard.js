@@ -1,4 +1,4 @@
-// SVG rendering for the dashboard: one fixed 4:3 panel holding pull
+// SVG rendering for the dashboard: one fixed 800×640 (5:4) panel holding pull
 // requests, the commit streak, languages and the by-hour commit curve.
 // Pure functions: data in, string out.
 //
@@ -11,7 +11,7 @@
 import { USER, escape, colour, prBar, PR_BAR_H } from "./svg.js";
 
 export const W = 800;
-export const H = 600;
+export const H = 640;
 
 // tanujp.com, dark theme (online-portfolio src/app/globals.css)
 const SURFACE = "#3a3f53"; // --card-bg: the shell and every card

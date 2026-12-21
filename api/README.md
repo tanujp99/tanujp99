@@ -7,7 +7,7 @@ from this repo. No dependencies, no build step.
 | --- | --- |
 | `/api/stats` | at a glance: pull requests, repositories, stars, followers |
 | `/api/top-langs` | most used languages by code size |
-| `/api/dashboard` | one fixed 800×600 (4:3) panel: pull requests, commit streak, languages, commits by hour |
+| `/api/dashboard` | one fixed 800×640 (5:4) panel: pull requests, commit streak, languages, commits by hour |
 
 Numbers are asked as the token's owner (the GraphQL `viewer`), so private
 repositories and private pull requests count. Private repositories are counted,

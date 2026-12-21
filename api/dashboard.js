@@ -1,4 +1,4 @@
-// GET /api/dashboard -> one fixed 4:3 panel: pull requests, the commit
+// GET /api/dashboard -> one fixed 800×640 (5:4) panel: pull requests, the commit
 // streak, languages and commits by hour. Private work counts (asked as the
 // viewer); the hour curve leaves out gitgetstreak's daily job.
 

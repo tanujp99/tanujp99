@@ -143,14 +143,14 @@ async function call(handler) {
 
 const textOf = (svg) => [...svg.matchAll(/>([^<>]+)</g)].map((m) => m[1]).join("|");
 
-test("dashboard: one fixed 4:3 SVG with stats, streak, languages and hours", async () => {
+test("dashboard: one fixed 5:4 SVG with stats, streak, languages and hours", async () => {
   const res = await call(dashboard);
   assert.equal(res.statusCode, 200);
   assert.match(res.headers["content-type"], /^image\/svg\+xml/);
   assert.match(res.headers["cache-control"], /max-age=3600\b/);
   assertWellFormedSvg(res.body);
   assert.match(res.body, new RegExp(`^<svg [^>]*width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"`));
-  assert.equal(W * 3, H * 4);
+  assert.equal(W * 4, H * 5); // 800×640
   const t = textOf(res.body);
 
   // Pull requests and repositories: forks out, private counted
