@@ -12,7 +12,7 @@
 <br>
 
 <p align="center">
-  <a href="https://github.com/tanujp99"><img width="47%" src="https://VERCEL-DOMAIN-TBD.vercel.app/api/stats" alt="Tanuj's GitHub stats"></a>&nbsp;&nbsp;&nbsp;<a href="https://github.com/tanujp99?tab=repositories"><img width="47%" src="https://VERCEL-DOMAIN-TBD.vercel.app/api/top-langs" alt="Tanuj's top languages"></a>
+  <a href="https://github.com/tanujp99"><img width="47%" src="https://stats.tanujp.com/api/stats" alt="Tanuj's GitHub stats"></a>&nbsp;&nbsp;&nbsp;<a href="https://github.com/tanujp99?tab=repositories"><img width="47%" src="https://stats.tanujp.com/api/top-langs" alt="Tanuj's top languages"></a>
 </p>
 
 <br>
