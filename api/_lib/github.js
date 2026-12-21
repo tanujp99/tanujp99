@@ -131,13 +131,13 @@ function languageTotals(own) {
 
 // Repositories whose commits stay out of the streak and the hour curve (they
 // would still count as repositories). Empty by tanuj's call: the machine
-// sources (gitgetstreak's daily job, exocortex's automatic saves) count too.
+// sources (patoctocat's daily job, exocortex's automatic saves) count too.
 export const NOT_OWN_CODE = new Set([]);
 
 // Repositories left out of the hour curve only: they still count in the
-// streak and the totals. gitgetstreak's daily job commits at midnight, which
+// streak and the totals. patoctocat's daily job commits at midnight, which
 // would otherwise be the curve's peak.
-export const NOT_IN_HOURS = new Set(["tanujp99/gitgetstreak"]);
+export const NOT_IN_HOURS = new Set(["tanujp99/patoctocat"]);
 
 const HISTORY_PAGES = 10; // up to 1000 authored commits per repository
 

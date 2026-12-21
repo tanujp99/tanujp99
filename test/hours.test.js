@@ -1,4 +1,4 @@
-// The hour curve leaves out gitgetstreak (its daily job commits at midnight);
+// The hour curve leaves out patoctocat (its daily job commits at midnight);
 // the streak and totals still count it, and exocortex counts everywhere.
 // No network: fetch is replaced for the whole file.
 
@@ -32,12 +32,12 @@ const PAGE = {
     nodes: [
       repo("tanujp99/app", hist([["a1", "2025-01-10T20:00:00Z"], ["a2", "2025-01-11T20:00:00Z"]])),
       // two pages, so the later page is skipped from the curve too
-      repo("tanujp99/gitgetstreak", hist([["g1", "2025-01-12T06:00:00Z"], ["g2", "2025-01-13T06:00:00Z"]], "gp")),
+      repo("tanujp99/patoctocat", hist([["g1", "2025-01-12T06:00:00Z"], ["g2", "2025-01-13T06:00:00Z"]], "gp")),
       repo("tanujp99/exocortex", hist([["e1", "2025-01-15T22:00:00Z"]])),
     ],
   },
 };
-const HISTORIES = { "tanujp99/gitgetstreak@gp": hist([["g3", "2025-01-14T06:00:00Z"]]) };
+const HISTORIES = { "tanujp99/patoctocat@gp": hist([["g3", "2025-01-14T06:00:00Z"]]) };
 
 let realFetch, realToken;
 
@@ -69,12 +69,12 @@ afterEach(() => {
   else process.env.GH_TOKEN = realToken;
 });
 
-test("hours: only gitgetstreak is left out of the curve, and only of the curve", async () => {
-  assert.deepEqual([...NOT_IN_HOURS], ["tanujp99/gitgetstreak"]);
+test("hours: only patoctocat is left out of the curve, and only of the curve", async () => {
+  assert.deepEqual([...NOT_IN_HOURS], ["tanujp99/patoctocat"]);
   assert.equal(NOT_OWN_CODE.size, 0);
 
   const { commitDates, hourDates } = await dashboardData();
-  assert.equal(commitDates.length, 6); // app 2, gitgetstreak 3 (both pages), exocortex 1
+  assert.equal(commitDates.length, 6); // app 2, patoctocat 3 (both pages), exocortex 1
   assert.equal(hourDates.length, 3); // app 2, exocortex 1
 
   const r = commitRhythm(commitDates, NOW, undefined, hourDates);
@@ -82,7 +82,7 @@ test("hours: only gitgetstreak is left out of the curve, and only of the curve",
   assert.equal(r.hours[14], 2);
   assert.equal(r.hours[16], 1, "exocortex stays on the curve");
   assert.equal(r.hours.reduce((a, b) => a + b, 0), 3);
-  // The streak still runs through gitgetstreak's days: Jan 10 to Jan 15
+  // The streak still runs through patoctocat's days: Jan 10 to Jan 15
   assert.equal(r.streak.commits, 6);
   assert.equal(r.streak.longest, 6);
   assert.equal(r.streak.current, 6);

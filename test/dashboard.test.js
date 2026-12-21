@@ -40,7 +40,7 @@ const PAGES = [
           history: hist([["a1", "2025-01-10T20:30:00Z"], ["a2", "2025-01-11T03:15:00Z"]], "h1"),
         }),
         // machine-made sources count like any other
-        repo("tanujp99/gitgetstreak", {
+        repo("tanujp99/patoctocat", {
           priv: true, langs: [["YAML", null, 10]],
           history: hist([["g1", "2025-01-13T06:00:00Z"], ["g2", "2025-01-14T06:00:00Z"]]),
         }),
@@ -160,16 +160,16 @@ test("dashboard: one fixed 5:4 SVG with stats, streak, languages and hours", asy
   }
 
   // Commits: app (3, one oid seen twice), secret (1), other/lib (1),
-  // gitgetstreak (2, Jan 13 and 14 local), exocortex (1, Jan 12).
+  // patoctocat (2, Jan 13 and 14 local), exocortex (1, Jan 12).
   // The fork and the unreadable repository add nothing. The hour card's
-  // subtitle counts the curve's commits, so gitgetstreak's two are out.
+  // subtitle counts the curve's commits, so patoctocat's two are out.
   assert.ok(t.includes("6 commits · peak"), t);
   assert.ok(!t.includes("longest"), t); // the longest streak is cut from the panel
   assert.ok(t.includes("6 days|days with commits|since 2025"), t);
   // The busiest day is computed (see rhythm tests) but no longer drawn
   assert.ok(!/busiest/.test(t), t);
 
-  // Languages: forks and gitgetstreak's YAML share the bytes they own
+  // Languages: forks and patoctocat's YAML share the bytes they own
   assert.ok(t.includes("TypeScript|74.9%"), t); // 6000 / 8010
   assert.ok(!t.includes("|C|"), "fork's language left out");
 
