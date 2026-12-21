@@ -1,0 +1,10 @@
+{
+  "name": "tanujp99-profile",
+  "private": true,
+  "type": "module",
+  "description": "tanujp99's GitHub profile README and the Vercel functions that draw its cards",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
