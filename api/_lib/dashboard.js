@@ -306,7 +306,7 @@ export function dashboardSvg(d) {
     `<title id="t">${USER} — GitHub dashboard</title>${STYLE}${DEFS}` +
     `<rect width="${W}" height="${H}" rx="${R_SHELL}" fill="${SURFACE}" filter="url(#main)"/>` +
     text(PAD + 4, PAD + 22, "name", USER) +
-    text(W - PAD - 4, PAD + 21, "tag", "GitHub · private work counted", "end") +
+    text(W - PAD - 4, PAD + 21, "tag", "GitHub", "end") +
     card(PAD, top, cw, ch, "Pull requests", "authored", statsBody(stats)) +
     card(x2, top, cw, ch, "Commit streak", "all sources", streakBody(streak)) +
     card(PAD, y2, cw, ch, "Languages", "by code size", languagesBody(d.langs)) +
