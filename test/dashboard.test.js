@@ -38,10 +38,13 @@ const PAGES = [
           stars: 3, langs: [["TypeScript", "#3178c6", 6000]],
           history: hist([["a1", "2025-01-10T20:30:00Z"], ["a2", "2025-01-11T03:15:00Z"]], "h1"),
         }),
-        // machine-made: counts as a repository, never as commits
+        // machine-made sources count like any other
         repo("tanujp99/gitgetstreak", {
           priv: true, langs: [["YAML", null, 10]],
           history: hist([["g1", "2025-01-13T06:00:00Z"], ["g2", "2025-01-14T06:00:00Z"]]),
+        }),
+        repo("tanujp99/exocortex", {
+          priv: true, history: hist([["e1", "2025-01-12T22:00:00Z"]]),
         }),
         repo("tanujp99/forked", {
           fork: true, stars: 99, langs: [["C", "#555555", 100000]],
@@ -150,15 +153,16 @@ test("dashboard: one fixed 4:3 SVG with stats, streak, languages and hours", asy
 
   // Pull requests and repositories: forks out, private counted
   for (const s of ["34|authored", "21|merged", "4|open", "70%|merge rate",
-    "4|repos · 2 private", "4|stars", "42|followers"]) {
+    "5|repos · 3 private", "4|stars", "42|followers"]) {
     assert.ok(t.includes(s), `missing ${s}`);
   }
 
-  // Commits: app (3, one oid seen twice), secret (1), other/lib (1).
-  // gitgetstreak, the fork and the unreadable repository add nothing.
-  assert.ok(t.includes("5 commits · peak"), t);
-  assert.ok(t.includes("3 days|longest · Jan 10 – Jan 12, 2025"), t);
-  assert.ok(t.includes("4 days|with commits · since 2025"), t);
+  // Commits: app (3, one oid seen twice), secret (1), other/lib (1),
+  // gitgetstreak (2, Jan 13 and 14 local), exocortex (1, Jan 12).
+  // The fork and the unreadable repository add nothing.
+  assert.ok(t.includes("8 commits · peak"), t);
+  assert.ok(t.includes("5 days|longest · Jan 10 – Jan 14, 2025"), t);
+  assert.ok(t.includes("6 days|with commits · since 2025"), t);
 
   // Languages: forks and gitgetstreak's YAML share the bytes they own
   assert.ok(t.includes("TypeScript|74.9%"), t); // 6000 / 8010
@@ -182,6 +186,21 @@ test("dashboard: shadows only on the shell and the cards, which share its colour
   const shadowed = [...svg.matchAll(/<rect [^>]*filter="url\(#(\w+)\)"[^>]*>/g)];
   assert.equal(shadowed.length, 5); // shell + four cards
   for (const [rect] of shadowed) assert.match(rect, /fill="#3a3f53"/);
+});
+
+test("dashboard: each language legend entry sits on its own soft tinted tile", () => {
+  const langs = { A: [3, "#ff0000"], B: [2, "#00ff00"], C: [1, null] };
+  const svg = dashboardSvg({ langs });
+  const tiles = [...svg.matchAll(/<rect [^>]*height="30" rx="8" fill="([^"]+)" fill-opacity="([^"]+)"\/>/g)];
+  assert.equal(tiles.length, 3);
+  for (const [rect, fill, op] of tiles) {
+    assert.ok(Number(op) > 0 && Number(op) <= 0.15, rect);
+    assert.notEqual(fill.toLowerCase(), "#000000");
+    assert.ok(!rect.includes("filter="), "flat: no shadow");
+  }
+  assert.deepEqual(tiles.slice(0, 2).map((m) => m[1]), ["#ff0000", "#00ff00"]);
+  const long = dashboardSvg({ langs: { "Jupyter Notebook": [2, null], "Abcdefghijklmnopq": [1, null] } });
+  assert.ok(long.includes(">Jupyter<") && long.includes(">Abcdefghijkl…<"));
 });
 
 test("dashboard: odd input is escaped, bad colours fall back, empty data renders", () => {

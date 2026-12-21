@@ -125,11 +125,10 @@ function languageTotals(own) {
 // repositories, private included, plus other people's repositories the
 // viewer has committed to (found through yearly contribution summaries).
 
-// Commits here are machine-made, not hand-written code, so they stay out of
-// the streak and the hour curve (they still count as repositories).
-//   gitgetstreak: a scheduled job that commits daily to keep the graph green
-//   exocortex: Matilda's automatic saves, authored under tanujp99
-export const NOT_OWN_CODE = new Set(["tanujp99/gitgetstreak", "tanujp99/exocortex"]);
+// Repositories whose commits stay out of the streak and the hour curve (they
+// would still count as repositories). Empty by tanuj's call: the machine
+// sources (gitgetstreak's daily job, exocortex's automatic saves) count too.
+export const NOT_OWN_CODE = new Set([]);
 
 const HISTORY_PAGES = 10; // up to 1000 authored commits per repository
 

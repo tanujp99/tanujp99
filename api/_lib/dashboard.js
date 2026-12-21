@@ -30,6 +30,13 @@ const R_SHELL = 28; // rounded-shell 1.75rem
 const R_CARD = 16; // rounded-card 1rem
 const R_BOX = 12; // rounded-box 0.75rem
 const TOP_LANGS = 7;
+const LEGEND_H = 30; // one flat tile per language in the legend
+const LEGEND_MAX = 13; // characters that fit beside the percentage on a tile
+const SHORT = { "Jupyter Notebook": "Jupyter" };
+const legendName = (s) => {
+  const t = SHORT[s] || s;
+  return t.length > LEGEND_MAX ? `${t.slice(0, LEGEND_MAX - 1)}…` : t;
+};
 
 const FONT =
   '"Bricolage Grotesque","Segoe UI",Ubuntu,-apple-system,BlinkMacSystemFont,' +
@@ -216,11 +223,15 @@ function languagesBody(langs) {
     top.forEach(([name, frac, c], i) => {
       const col = Math.floor(i / rows), row = i % rows;
       const lx = x + col * (colW + colGap);
-      const ly = y + 26 + row * rowH + rowH / 2 + 4;
+      const ty = y + 26 + row * rowH + (rowH - LEGEND_H) / 2;
+      const ly = ty + LEGEND_H / 2 + 4;
+      // Each entry on its own flat tile, tinted with its language's colour
       out.push(
-        `<circle cx="${f1(lx + 5)}" cy="${f1(ly - 4)}" r="5" fill="${c}"/>` +
-          text(lx + 18, ly, "lbl", escape(name)) +
-          text(lx + colW, ly, "pct", `${(100 * frac).toFixed(1)}%`, "end")
+        `<rect x="${f1(lx)}" y="${f1(ty)}" width="${f1(colW)}" height="${LEGEND_H}" rx="8" ` +
+          `fill="${c}" fill-opacity=".1"/>` +
+          `<circle cx="${f1(lx + 15)}" cy="${f1(ly - 4)}" r="5" fill="${c}"/>` +
+          text(lx + 28, ly, "lbl", escape(legendName(name))) +
+          text(lx + colW - 10, ly, "pct", `${(100 * frac).toFixed(1)}%`, "end")
       );
     });
     return out.join("");
@@ -292,7 +303,7 @@ export function dashboardSvg(d) {
     text(PAD + 4, PAD + 22, "name", USER) +
     text(W - PAD - 4, PAD + 21, "tag", "GitHub · private work counted", "end") +
     card(PAD, top, cw, ch, "Pull requests", "authored", statsBody(stats)) +
-    card(x2, top, cw, ch, "Commit streak", "own code", streakBody(streak)) +
+    card(x2, top, cw, ch, "Commit streak", "all sources", streakBody(streak)) +
     card(PAD, y2, cw, ch, "Languages", "by code size", languagesBody(d.langs)) +
     card(x2, y2, cw, ch, "Commits by hour",
       peak === null ? "Central time"
