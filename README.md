@@ -7,8 +7,7 @@
 <br>
 
 <div align="center">
-  <img height=170 width=450 align="center" src="https://github-readme-stats.vercel.app/api?username=tanujp99&theme=calm&count_private=true&include_all_commits=true&&disable_animations=false&show_icons=false&hide=issues,contribs,stars&hide_border=true&border_radius=12" />
-  <img height=145 width=450 align="center" src="https://github-readme-stats.vercel.app/api/top-langs/?username=tanujp99&theme=calm&layout=compact&hide_border=true&langs_count=6&border_radius=12" />
+  <img src="https://github-trophies.vercel.app/?username=tanujp99&rank=SECRET,SSS,SS,S,AAA,AA&theme=apprentice&column=3&margin-w=32&margin-h=15&no-bg=false&no-frame=true" />
 </div>
 
 
