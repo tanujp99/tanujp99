@@ -7,7 +7,6 @@
 <p align="center">
   I build backends that stay up when the traffic doesn't behave.<br>
   Java, Spring Boot, microservices, Python, Kafka, real-time event systems.<br>
-  Off the clock, I'm gaming as CarmineCrown, with coffee close by.
 </p>
 
 <br>
