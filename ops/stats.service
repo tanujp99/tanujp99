@@ -1,0 +1,23 @@
+# /etc/systemd/system/stats.service on aviary.
+[Unit]
+Description=GitHub profile cards
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=stats
+WorkingDirectory=/srv/stats/app
+Environment=PORT=3002
+# Root-only file holding GH_TOKEN=...
+EnvironmentFile=/etc/stats/env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target
