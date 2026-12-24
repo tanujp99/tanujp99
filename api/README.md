@@ -40,6 +40,15 @@ retried after five minutes; the reason goes to the Vercel function log only.
 4. Deploy, then open `https://<domain>/api/stats` to check the card.
 5. Put the domain into the two image URLs in the top-level `README.md`.
 
+## Without Vercel
+
+`node server.js` serves the same three cards on `127.0.0.1:3002` (`PORT` changes
+the port), with a tunnel or proxy in front. It needs `GH_TOKEN` in its environment
+and nothing else. It keeps each card for an hour itself, and keeps showing the
+last good one for up to a day if GitHub can't be reached. `/health` says `ok`.
+
+`ops/stats.service` runs it on aviary, tanuj's own server.
+
 ## Local check
 
 ```
